@@ -54,9 +54,10 @@ function lobby(){
   });
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  right.append(chips,bot,card,b,el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  right.append(chips,bot,card,b,playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   wrap.append(left,right);app.append(wrap);
 }
+function playLink(){const a=el("a","Play instead","btn alt ctl");a.href="/j/"+code;return a}
 function stmt(x,rev){
   const c=el("div","","card");
   c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
@@ -67,7 +68,7 @@ function stmt(x,rev){
 function play(){
   app.className="stage";
   const g=v.g,sub=g.subject&&g.subject.name,fin=g.phase==="final";
-  const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,truth:"Which is "+sub+"'s real secret?",match:"Who wrote each fake?",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
+  const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,guess:"Find the real secret, then match the authors",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
   const top=el("div","","top"),l=el("div");
   l.append(el("div",fin?"Party Thyme  |  Room "+code:"Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"),el("h2",title));
   top.append(l);if(g.deadline)top.append(timerEl());
@@ -85,31 +86,16 @@ function play(){
       side.append(el("div","Scores","small"),board(g.scores),el("div","Next round starts automatically","small"));
     }else{
       g.st.forEach(x=>stm.append(stmt(x)));
-      if(g.phase==="match")side.append(el("div","Extra points for matching authors: +100 each (+200 for "+sub+"), plus a speed bonus","note"));
-      side.append(el("div",g.phase==="truth"?"Votes in":"Locked in","small"),el("div",g.done+" / "+g.need,"big"),el("div","Scores","small"),board(g.scores));
+      side.append(el("div","Extra points for matching authors: +100 each (+200 for "+sub+"), plus a speed bonus","note"));
+      side.append(el("div","Locked in","small"),el("div",g.done+" / "+g.scores.length,"big"),el("div","Scores","small"),board(g.scores));
     }
     body.append(stm,side);
   }
   const bar=el("div","","ctlbar");
   if(fin)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
   else bar.append(btn("Skip","next","alt"),btn("End game","end","alt"));
+  bar.append(playLink());
   app.append(top,body,bar);
-}
-// The host can also play on this same device: switch between the TV view and their own player screen.
-if(!TV){
-  const tog=el("button","Play","alt");
-  tog.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:10px 20px;bottom:max(10px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right))";
-  document.body.append(tog);
-  let pf=null;
-  tog.onclick=()=>{
-    if(!pf){
-      pf=document.createElement("iframe");pf.src="/j/"+code;pf.title="Your player screen";
-      pf.style.cssText="position:fixed;z-index:5;left:0;right:0;top:env(safe-area-inset-top,0px);bottom:calc(60px + env(safe-area-inset-bottom,0px));width:100%;border:0;background:#2a1a4a;display:none";
-      document.body.append(pf);
-    }
-    const on=pf.style.display!=="none";
-    pf.style.display=on?"none":"block";app.style.display=on?"":"none";tog.textContent=on?"Play":"TV view";
-  };
 }
 </script>
 </body>

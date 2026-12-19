@@ -19,7 +19,7 @@ async function host(id){
     const r=await (await fetch("/api/rooms",{method:"POST",body:JSON.stringify({gameId:id})})).json();
     if(!r.code)throw new Error();
     store.set("pt-host-"+r.code,r.hostToken);
-    location.href="/host/"+r.code;
+    location.href="/j/"+r.code;
   }catch(e){$("#err").textContent="Could not create a room, please try again"}
 }
 fetch("/api/games").then(r=>r.json()).then(games=>{

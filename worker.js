@@ -15,8 +15,7 @@ const GAMES = [
     blurb: "Spot the real secret among the fakes, then work out who wrote each one.",
     settings: [
       { key: "fakeSecs", label: "Fake secret time (seconds)", def: 30, min: 5, max: 300, step: 5 },
-      { key: "truthSecs", label: "Truth guessing time (seconds)", def: 15, min: 5, max: 300, step: 5 },
-      { key: "matchSecs", label: "Author matching time (seconds)", def: 30, min: 5, max: 300, step: 5 },
+      { key: "guessSecs", label: "Guessing and matching time (seconds)", def: 20, min: 5, max: 300, step: 5 },
       { key: "revealSecs", label: "Reveal and scores time (seconds)", def: 15, min: 5, max: 60, step: 5 },
       { key: "maxChars", label: "Secret length limit (characters)", def: 120, min: 20, max: 300, step: 10 },
     ],
@@ -201,6 +200,10 @@ export class Room extends DurableObject {
           this.sockets.delete(sock);
         }
       }
+    } else if (me.role === "player" && m.type === "leave" && s.status === "lobby") {
+      s.players = s.players.filter((p) => p.id !== me.id); // a host who switches to spectating leaves the player list
+      delete s.g.secrets[me.id];
+      this.sockets.delete(ws);
     } else {
       // Game messages. Only one game exists so far; later this will pick the game by s.gameId.
       err = truths.handle(s.g, s.players, s.settings || defaults(GAMES[0]), me, m, now);
@@ -219,11 +222,12 @@ export class Room extends DurableObject {
     if (!r) return [];
     const isSubject = b.id === r.subject;
     if (g.phase === "fakes" && !isSubject && !r.fakes[b.id]) return [{ type: "fake", text: pick(BOT_FAKES) }];
-    if (g.phase === "truth" && !isSubject && !r.votes[b.id]) return [{ type: "vote", sid: pick(r.st.filter((x) => x.by !== b.id)).id }];
-    if (g.phase === "match" && !(b.id in r.locked)) {
-      const fakes = r.st.filter((x) => !x.truth && x.by !== b.id);
+    if (g.phase === "guess" && !(b.id in r.locked)) {
+      const own = r.st.filter((x) => x.by !== b.id && !(isSubject && x.truth));
+      const voted = isSubject || !own.length ? null : pick(own);
+      const fakes = own.filter((x) => x !== voted);
       const cands = this.s.players.filter((p) => p.id !== b.id && p.id !== r.subject).sort(() => Math.random() - 0.5);
-      return [...fakes.slice(0, cands.length).map((x, i) => ({ type: "match", sid: x.id, who: cands[i].id })), { type: "lock" }];
+      return [...(voted ? [{ type: "vote", sid: voted.id }] : []), ...fakes.slice(0, cands.length).map((x, i) => ({ type: "match", sid: x.id, who: cands[i].id })), { type: "lock" }];
     }
     return [];
   }

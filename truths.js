@@ -29,16 +29,18 @@ export function begin(g, players, cfg, now) {
 }
 
 function tally(g) {
-  const r = g.r, add = (id, n) => { r.d[id] = (r.d[id] || 0) + n; g.scores[id] = (g.scores[id] || 0) + n; };
-  for (const [pid, v] of Object.entries(r.votes)) {
-    const s = r.st.find((x) => x.id === v.sid);
-    if (s.truth) add(pid, 200 + bonus(200, v.at, r.t.truth)); else add(s.by, 50);
+  const r = g.r, T = r.t.guess, add = (id, n) => { r.d[id] = (r.d[id] || 0) + n; g.scores[id] = (g.scores[id] || 0) + n; };
+  const at = (pid) => r.locked[pid] ?? T[1]; // not locked in before time ran out: no speed bonus
+  for (const [pid, sid] of Object.entries(r.votes)) {
+    const s = r.st.find((x) => x.id === sid);
+    if (!s) continue;
+    if (s.truth) add(pid, 200 + bonus(200, at(pid), T)); else add(s.by, 50);
   }
   for (const [pid, mm] of Object.entries(r.match)) {
-    const base = pid === r.subject ? 200 : 100, at = r.locked[pid] ?? r.t.match[1];
+    const base = pid === r.subject ? 200 : 100;
     for (const [sid, who] of Object.entries(mm)) {
       const s = r.st.find((x) => x.id === sid);
-      if (s && !s.truth && s.by === who) { add(pid, base + bonus(base, at, r.t.match)); r.ok[pid] = (r.ok[pid] || 0) + 1; }
+      if (s && !s.truth && s.by === who) { add(pid, base + bonus(base, at(pid), T)); r.ok[pid] = (r.ok[pid] || 0) + 1; }
     }
   }
 }
@@ -52,9 +54,8 @@ export function advance(g, players, now) {
     if (!f.length) { r.skipped = true; go(g, "reveal", 5, now); return; }
     const truth = (g.secrets[r.subject] || "").trim() || "(no secret)";
     r.st = shuffle([{ text: truth, truth: true }, ...f.map(([by, text]) => ({ text, by }))]).map((x, i) => ({ ...x, id: "s" + i }));
-    go(g, "truth", c.truthSecs, now); r.t.truth = [now, g.deadline];
-  } else if (g.phase === "truth") { go(g, "match", c.matchSecs, now); r.t.match = [now, g.deadline]; }
-  else if (g.phase === "match") { tally(g); go(g, "reveal", c.revealSecs || 15, now); }
+    go(g, "guess", c.guessSecs || 20, now); r.t.guess = [now, g.deadline];
+  } else if (g.phase === "guess") { tally(g); go(g, "reveal", c.revealSecs || 15, now); }
   else if (g.phase === "reveal") next(g, now);
 }
 
@@ -78,14 +79,14 @@ export function handle(g, players, cfg, me, m, now) {
     if (!t) return "Write something first";
     r.fakes[pid] = t;
     if (players.filter((p) => p.id !== subj).every((p) => r.fakes[p.id])) advance(g, players, now);
-  } else if (m.type === "vote" && g.phase === "truth" && pid !== subj && !r.votes[pid]) {
+  } else if (m.type === "vote" && g.phase === "guess" && pid !== subj && !(pid in r.locked)) {
     const s = r.st.find((x) => x.id === m.sid);
     if (!s || s.by === pid) return;
-    r.votes[pid] = { sid: s.id, at: now };
-    if (players.filter((p) => p.id !== subj).every((p) => r.votes[p.id])) advance(g, players, now);
-  } else if (m.type === "match" && g.phase === "match" && !(pid in r.locked)) {
+    r.votes[pid] = s.id; // can be changed until you lock in
+    delete (r.match[pid] || {})[s.id]; // a statement you call real cannot also be matched to an author
+  } else if (m.type === "match" && g.phase === "guess" && !(pid in r.locked)) {
     const s = r.st.find((x) => x.id === m.sid);
-    if (!s || s.truth || s.by === pid) return;
+    if (!s || s.by === pid || (pid === subj && s.truth) || r.votes[pid] === s.id) return;
     const a = (r.match[pid] ||= {});
     if (m.who === null) delete a[s.id];
     else {
@@ -93,9 +94,9 @@ export function handle(g, players, cfg, me, m, now) {
       for (const k in a) if (a[k] === m.who) delete a[k];
       a[s.id] = m.who;
     }
-  } else if (m.type === "lock" && g.phase === "match" && !(pid in r.locked)) {
+  } else if (m.type === "lock" && g.phase === "guess" && !(pid in r.locked)) {
     r.locked[pid] = now;
-    if (players.filter((p) => r.st.some((x) => !x.truth && x.by !== p.id)).every((p) => p.id in r.locked)) advance(g, players, now);
+    if (players.every((p) => p.id in r.locked)) advance(g, players, now);
   }
 }
 
@@ -109,20 +110,17 @@ export function view(g, players, me) {
   if (!r) return v;
   v.subject = { id: r.subject, name: nm(r.subject) };
   if (g.phase === "fakes") { v.done = Object.keys(r.fakes).length; v.mine = r.fakes[pid]; }
-  if (g.phase === "truth") {
-    v.st = r.st.map((x) => ({ id: x.id, text: x.text, mine: x.by === pid }));
-    v.done = Object.keys(r.votes).length; v.voted = r.votes[pid]?.sid;
-  }
-  if (g.phase === "match") {
-    v.st = r.st.filter((x) => !x.truth && x.by !== pid).map((x) => ({ id: x.id, text: x.text }));
+  if (g.phase === "guess") {
+    // Players never see their own fake; the subject never sees the real secret in the list.
+    v.st = (pid ? r.st.filter((x) => x.by !== pid && !(pid === r.subject && x.truth)) : r.st).map((x) => ({ id: x.id, text: x.text }));
     v.cands = players.filter((p) => p.id !== pid && p.id !== r.subject).map((p) => ({ id: p.id, name: p.name }));
-    v.assign = r.match[pid] || {}; v.locked = pid in r.locked; v.done = Object.keys(r.locked).length;
+    v.assign = r.match[pid] || {}; v.vote = r.votes[pid]; v.locked = pid in r.locked; v.done = Object.keys(r.locked).length;
   }
   if (g.phase === "reveal") {
     v.skipped = !!r.skipped;
     v.st = r.st.map((x) => ({
       text: x.text, truth: !!x.truth, by: x.by && nm(x.by),
-      voters: Object.entries(r.votes).filter(([, q]) => q.sid === x.id).map(([id]) => nm(id)),
+      voters: Object.entries(r.votes).filter(([, sid]) => sid === x.id).map(([id]) => nm(id)),
     }));
     v.d = players.filter((p) => r.d[p.id]).map((p) => ({ name: p.name, d: r.d[p.id] }));
     v.mine = r.d[pid] || 0;
