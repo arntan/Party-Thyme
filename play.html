@@ -8,6 +8,7 @@
 </head>
 <body>
 <main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const code=location.pathname.split("/")[2].toUpperCase();
 const app=$("#app");
@@ -28,13 +29,49 @@ const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-play
   else if(m.type==="error"){if(m.fatal)stop(m.msg);else if(view)app.prepend(el("div",m.msg,"err"));else nameForm(m.msg)}
   else if(m.type==="ended")stop("This room has ended.");
 });
+// If this device created the room, it is the host: it plays like everyone else, with extra controls.
+const HT=store.get("pt-host-"+code);
+const hapi=HT?connect(code,()=>({type:"hello",role:"host",token:HT}),()=>{}):null;
+const hsend=o=>{if(hapi)hapi.send(o)};
+const hbtn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>hsend({type:t});return b};
+function hostCard(){
+  const g=view.g,card=el("div","","card"),cv=el("canvas"),w=el("div"),url=location.origin+"/j/"+code;
+  w.style.textAlign="center";w.append(cv,el("div",code,"code"));
+  if(!drawQR(cv,url)){cv.remove();w.prepend(el("div",url,"small"))}
+  card.append(el("div","You are the host. Friends scan this or enter the room code.","small"),w,el("div","Players ("+view.players.length+"), a tick means ready","small"));
+  const chips=el("div","","chips");
+  view.players.forEach(q=>{
+    const s=el("span",q.name+(q.bot?" \u{1F916}":"")+(g.ready.includes(q.id)?" \u2713":""),q.online?"":"off");
+    const x=el("b","x");x.setAttribute("aria-label","Remove "+q.name);x.onclick=()=>hsend({type:"kick",id:q.id});
+    s.append(x);chips.append(s);
+  });
+  card.append(chips,el("div","Game settings","small"));
+  view.game.settings.forEach(d=>{
+    const val=view.settings[d.key],row=el("div","","set"),dn=el("button","-","alt"),up=el("button","+","alt");
+    dn.setAttribute("aria-label","Decrease "+d.label);up.setAttribute("aria-label","Increase "+d.label);
+    dn.onclick=()=>hsend({type:"setting",key:d.key,value:val-d.step});up.onclick=()=>hsend({type:"setting",key:d.key,value:val+d.step});
+    row.append(el("span",d.label),dn,el("b",String(val)),up);card.append(row);
+  });
+  const start=hbtn("Start game","start");start.disabled=!view.players.length;
+  card.append(hbtn("Add a bot (for testing)","addbot","alt"),start);
+  return card;
+}
+function hostExtras(){
+  if(!HT||!view)return;
+  const g=view.g;
+  if(g.phase==="lobby"){app.append(hostCard());return}
+  const bar=el("div","","hbar");
+  if(g.phase==="final")bar.append(hbtn("Play again","again"),hbtn("Back to lobby","lobby","alt"));
+  else bar.append(hbtn("Skip","next","alt"),hbtn("End game","end","alt"));
+  app.append(bar);
+}
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function nameForm(msg){
-  const i=el("input");i.maxLength=16;i.placeholder="Your nickname";i.value=nick;i.setAttribute("aria-label","Your nickname");
+  const i=el("input");i.maxLength=16;i.placeholder="Your nickname";i.value=nick||store.get("pt-nick")||"";i.setAttribute("aria-label","Your nickname");
   const b=el("button","Join game");
-  b.onclick=()=>{const n=i.value.trim();if(!n){i.focus();return}nick=n;api.send({type:"hello",role:"player",token:"",nickname:n})};
+  b.onclick=()=>{const n=i.value.trim();if(!n){i.focus();return}nick=n;store.set("pt-nick",n);api.send({type:"hello",role:"player",token:"",nickname:n})};
   i.onkeydown=e=>{if(e.key==="Enter")b.click()};
-  app.replaceChildren(el("div","Room "+code,"small"),el("h2","Pick a nickname"),i,b,el("div",msg,"err"));
+  app.replaceChildren(el("div","Room "+code,"small"),el("h2","Pick a nickname"),i,b,el("div",msg,"err"),(()=>{const a=el("a","Just watch (TV view)","btn alt");a.href="/tv/"+code;return a})());
 }
 const nameOf=id=>(view.players.find(p=>p.id===id)||{}).name||"?";
 const send=(o)=>api.send(o);
@@ -62,7 +99,7 @@ function secretBox(){
   mode="secret";ta.value=view.g.secret;ta.placeholder="Write a true secret about yourself...";
   app.append(ta,el("div","Saved automatically. Only you can see this until your round.","small"));
 }
-function draw(){draw0();tickTimers()}
+function draw(){draw0();hostExtras();tickTimers()}
 function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
@@ -86,26 +123,21 @@ function draw0(){
       const b=el("button","Submit");b.onclick=()=>send({type:"fake",text:ta.value});
       app.append(el("h2","Write a fake secret about "+sn),el("p","Make it sound true. Others will vote on it.","small"),ta,b);
     }
-  }else if(g.phase==="truth"){
-    if(subj)app.append(el("h2","Everyone is guessing"),el("p","Stay poker-faced."));
-    else if(g.voted)app.append(el("h2","Locked in"),el("p","Waiting for the others."));
-    else{
-      app.append(el("h2","Which is "+sn+"'s real secret?"));
-      g.st.forEach(x=>{const b=el("button",x.mine?"(yours) "+x.text:x.text,"alt");b.disabled=x.mine;b.onclick=()=>send({type:"vote",sid:x.id});app.append(b)});
-    }
-  }else if(g.phase==="match"){
+  }else if(g.phase==="guess"){
     if(g.locked){app.append(el("h2","Locked in"),el("p","Waiting for the others."));return}
-    if(!g.st.length){app.append(el("h2","Nothing to match"),el("p","Waiting for the others."));return}
-    app.append(el("h2","Who wrote each fake?"),el("p","Drag a name onto a statement, or tap a name then tap a statement.","small"),el("div","Extra points: "+(subj?"+200":"+100")+" for each correct author, plus a speed bonus.","note"));
+    app.append(el("h2",subj?"Who wrote each fake?":"Find the real secret, and match the authors"),
+      el("p",subj?"Drag a name onto a statement, or tap a name then a statement.":"Tap Real? on the secret you think is true. For the others, drag a name onto a statement, or tap a name then a statement.","small"),
+      el("div","Extra points: "+(subj?"+200":"+100")+" for each correct author, plus a speed bonus.","note"));
     const used=new Set(Object.values(g.assign));
     g.st.forEach(x=>{
-      const c=el("div","","card"),w=g.assign[x.id];c.dataset.sid=x.id;
-      c.append(el("b",x.text),el("div",w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here","small"));
-      c.onclick=()=>{if(sel){send({type:"match",sid:x.id,who:sel});sel=null}else if(w)send({type:"match",sid:x.id,who:null})};
+      const c=el("div","","card"),w=g.assign[x.id],real=g.vote===x.id;c.dataset.sid=x.id;c.append(el("b",x.text));
+      if(!subj){const r=el("button",real?"\u2713 Real":"Real?",real?"mini":"alt mini");r.onclick=e=>{e.stopPropagation();send({type:"vote",sid:x.id})};c.append(r)}
+      if(!real)c.append(el("div",w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here","small"));
+      c.onclick=()=>{if(real)return;if(sel){send({type:"match",sid:x.id,who:sel});sel=null}else if(w)send({type:"match",sid:x.id,who:null})};
       app.append(c);
     });
     const tray=el("div","","chips");
-    g.cands.filter(p=>!used.has(p.id)).forEach(p=>{const s=el("span",p.name);s.style.cssText="touch-action:none;cursor:grab"+(sel===p.id?";outline:3px solid var(--y)":"");drag(s,p.id);tray.append(s)});
+    g.cands.filter(q=>!used.has(q.id)).forEach(q=>{const s=el("span",q.name);s.style.cssText="touch-action:none;cursor:grab"+(sel===q.id?";outline:3px solid var(--y)":"");drag(s,q.id);tray.append(s)});
     const b=el("button","Lock in answers");b.onclick=()=>send({type:"lock"});
     app.append(tray,b);
   }else{
@@ -116,7 +148,12 @@ function draw0(){
   }
 }
 // Any player can show the TV view on their own device (for example to cast or mirror it to a TV).
-if(window.top===window){
+if(HT){
+  const sp=el("button","Spectator only","alt");
+  sp.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
+  sp.onclick=()=>{if(view&&view.status==="lobby")api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
+  document.body.append(sp);
+}else if(window.top===window){
   const tv=el("button","TV view","alt");
   tv.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
   document.body.append(tv);let fr=null;
