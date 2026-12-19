@@ -21,6 +21,11 @@ const GAMES = [
     ],
   },
 ];
+// Test bots: the host can add these in the lobby. They write secrets, fakes, votes and matches on their own.
+const BOT_NAMES = ["Botty", "Beep", "Boop", "Sparky", "Robo", "Gizmo", "Pixel", "Widget"];
+const BOT_SECRETS = ["I once cried at a dog food ad", "I have never seen a Star Wars film", "I sleep with a night light", "I can't whistle", "I talk to my plants", "I ate a whole cake alone once", "I still sleep with a stuffed toy", "I have a fear of pigeons"];
+const BOT_FAKES = ["I got stuck in a lift for hours", "I am afraid of balloons", "I once met a famous singer", "I secretly love karaoke", "I have never ridden a bike", "I talk in my sleep", "I collect bottle caps", "I won a pie eating contest"];
+const pick = (a) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
 const defaults = (g) => Object.fromEntries(g.settings.map((d) => [d.key, d.def]));
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
@@ -71,6 +76,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.s = null; // room state, saved to storage after every change
     this.sockets = new Map(); // socket -> { role, id }
+    this.botDone = new Set(); // which bot has already acted in which phase
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get("room")) || null;
       if (this.s && !this.s.g) this.s.g = truths.create();
@@ -95,7 +101,8 @@ export class Room extends DurableObject {
     if (s.g.deadline && now >= s.g.deadline) {
       truths.advance(s.g, s.players, now); // a phase timer ran out
       await this.save();
-      return this.broadcast();
+      this.broadcast();
+      return this.bots();
     }
     if (now - s.last < EXPIRY) return this.ctx.storage.setAlarm(this.nextAlarm());
     for (const ws of this.sockets.keys()) {
@@ -152,7 +159,7 @@ export class Room extends DurableObject {
       settings: s.settings || defaults(game),
       now: Date.now(),
       g: truths.view(s.g, s.players, me),
-      players: s.players.map((p) => ({ id: p.id, name: p.name, online: online.has(p.id) })),
+      players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: !!p.bot || online.has(p.id) })),
     };
   }
 
@@ -168,7 +175,7 @@ export class Room extends DurableObject {
     let err;
     if (host && m.type === "start" && s.status === "lobby") {
       err = truths.begin(s.g, s.players, s.settings || defaults(GAMES[0]), now);
-      if (!err) s.status = "playing";
+      if (!err) { s.status = "playing"; this.botDone.clear(); }
     } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = GAMES.find((g) => g.id === s.gameId);
       const def = game.settings.find((d) => d.key === m.key);
@@ -177,7 +184,14 @@ export class Room extends DurableObject {
       s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
     } else if (host && m.type === "lobby" && s.status !== "lobby") {
       s.status = "lobby";
+      this.botDone.clear();
       truths.reset(s.g);
+    } else if (host && m.type === "addbot" && s.status === "lobby") {
+      const n = s.players.filter((p) => p.bot).length;
+      if (n >= 8 || s.players.length >= 50) return;
+      const id = rand(4);
+      s.players.push({ id, token: "", bot: true, name: BOT_NAMES.find((b) => !s.players.some((p) => p.name === b)) || "Bot" + (n + 1) });
+      s.g.secrets[id] = pick(BOT_SECRETS);
     } else if (host && m.type === "kick" && s.status === "lobby") {
       s.players = s.players.filter((p) => p.id !== m.id);
       for (const [sock, x] of this.sockets) {
@@ -193,6 +207,45 @@ export class Room extends DurableObject {
     if (typeof err === "string") this.send(ws, { type: "error", msg: err });
     await this.save();
     this.broadcast();
+    this.bots();
+  }
+
+  botDelay() { return 1000 + Math.random() * 4000; }
+
+  // Works out what a bot should do in the current phase.
+  botMsgs(b) {
+    const g = this.s.g, r = g.r;
+    if (!r) return [];
+    const isSubject = b.id === r.subject;
+    if (g.phase === "fakes" && !isSubject && !r.fakes[b.id]) return [{ type: "fake", text: pick(BOT_FAKES) }];
+    if (g.phase === "truth" && !isSubject && !r.votes[b.id]) return [{ type: "vote", sid: pick(r.st.filter((x) => x.by !== b.id)).id }];
+    if (g.phase === "match" && !(b.id in r.locked)) {
+      const fakes = r.st.filter((x) => !x.truth && x.by !== b.id);
+      const cands = this.s.players.filter((p) => p.id !== b.id && p.id !== r.subject).sort(() => Math.random() - 0.5);
+      return [...fakes.slice(0, cands.length).map((x, i) => ({ type: "match", sid: x.id, who: cands[i].id })), { type: "lock" }];
+    }
+    return [];
+  }
+
+  bots() {
+    const s = this.s;
+    if (!s || s.status !== "playing") return;
+    for (const b of s.players.filter((p) => p.bot)) {
+      const key = b.id + s.g.phase + s.g.ri;
+      if (this.botDone.has(key)) continue;
+      const msgs = this.botMsgs(b);
+      if (!msgs.length) continue;
+      this.botDone.add(key);
+      setTimeout(async () => {
+        const s2 = this.s;
+        if (!s2 || s2.status !== "playing" || key !== b.id + s2.g.phase + s2.g.ri) return;
+        const cfg = s2.settings || defaults(GAMES[0]);
+        for (const m of msgs) truths.handle(s2.g, s2.players, cfg, { role: "player", id: b.id }, m, Date.now());
+        await this.save();
+        this.broadcast();
+        this.bots();
+      }, this.botDelay());
+    }
   }
 
   async hello(ws, m) {

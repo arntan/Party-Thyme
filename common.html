@@ -6,7 +6,7 @@ body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(
 main{width:100%;max-width:640px;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center}
 main.wide{max-width:1000px}
 h1{font-size:2.6rem;font-weight:900;letter-spacing:-.03em;margin:0 0 20px;color:var(--y)}
-h2{font-size:1.7rem;font-weight:900;margin:.4em 0}
+h2{font-size:clamp(1.3rem,3vw,1.7rem);font-weight:900;margin:.4em 0}
 .small{opacity:.75;font-size:.9rem}
 input,button,a.btn{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px;margin:0 0 12px;text-decoration:none;text-align:center}
 input{background:#fff7e8;color:#2a1a4a}
@@ -33,7 +33,10 @@ textarea{display:block;width:100%;font:inherit;font-weight:600;border:0;border-r
 .pod .medal{font-size:3rem}
 .pod .block{margin-top:8px;border-radius:12px 12px 0 0;background:var(--y)}
 .pod.h0 .block{height:140px}.pod.h1 .block{height:100px;background:#cfd8e3}.pod.h2 .block{height:70px;background:#d9996b}
-canvas{width:260px;max-width:70vw;height:auto;image-rendering:pixelated;border-radius:12px}
+canvas{width:min(260px,70vw,50vh);height:auto;image-rendering:pixelated;border-radius:12px}
+.lobby{display:grid;gap:8px 32px;grid-template-columns:1fr}
+@media (min-width:720px){.lobby{grid-template-columns:auto 1fr;align-items:start;text-align:left}.lobby .left{text-align:center}.chips{justify-content:flex-start}}
+@media (max-height:520px){.code{font-size:3rem}main{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}}
 </style>
 <script>
 const $=s=>document.querySelector(s);

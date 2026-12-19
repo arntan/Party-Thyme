@@ -26,17 +26,19 @@ function draw(){
   if(v.status==="lobby")lobby();else play();
 }
 function lobby(){
-  const cv=el("canvas"),url=location.origin+"/j/"+code;
-  app.append(el("h2","Scan to join, or go to "+location.host+" and enter the code"),cv,el("div",code,"code"));
-  if(!drawQR(cv,url)){cv.remove();app.append(el("div",url,"small"))}
-  app.append(el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players"),el("p","Everyone writes a true secret about themselves on their phone. A tick means they are ready.","small"));
+  const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
+  left.append(cv,el("div",code,"code"));
+  if(!drawQR(cv,url)){cv.remove();left.prepend(el("div",url,"small"))}
+  right.append(el("h2","Scan to join, or go to "+location.host+" and enter the code"),
+    el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players"),
+    el("p","Everyone writes a true secret about themselves on their phone. A tick means they are ready.","small"));
   const chips=el("div","","chips");
   v.players.forEach(p=>{
-    const s=el("span",p.name+(v.g.ready.includes(p.id)?" \u2713":""),p.online?"":"off");
+    const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(v.g.ready.includes(p.id)?" \u2713":""),p.online?"":"off");
     const x=el("b","x");x.setAttribute("aria-label","Remove "+p.name);x.onclick=()=>api.send({type:"kick",id:p.id});
     s.append(x);chips.append(s);
   });
-  app.append(chips);
+  const bot=el("button","Add a bot (for testing)","alt");bot.onclick=()=>api.send({type:"addbot"});
   const card=el("div","","card");card.append(el("div","Game settings","small"));
   v.game.settings.forEach(d=>{
     const val=v.settings[d.key],row=el("div","","set");
@@ -48,7 +50,7 @@ function lobby(){
   });
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  app.append(card,b);
+  right.append(chips,bot,card,b);wrap.append(left,right);app.append(wrap);
 }
 const timer=()=>{const t=el("div","","code");t.id="t";return t};
 function stmt(x,rev){
