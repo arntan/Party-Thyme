@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Party Game</title>
+<style>
+:root{--bg:#2a1a4a;--ink:#fff7e8;--yellow:#ffd23f;--teal:#1fc8b4;--pink:#ff4f8b;--blue:#4d7cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 18px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:48px 20px;text-align:center}
+h1{font-size:3rem;font-weight:900;letter-spacing:-.03em;margin:0 0 32px;color:var(--yellow)}
+input,button,a.btn{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px;margin:0 0 12px;text-decoration:none}
+input{text-align:center;text-transform:uppercase;letter-spacing:.3em;font-size:1.6rem;background:#fff7e8;color:#2a1a4a}
+button,a.btn{background:var(--pink);color:#fff;cursor:pointer}
+a.btn{background:var(--teal);color:#12302c}
+button:focus-visible,a.btn:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.sep{margin:28px 0;opacity:.7}
+</style>
+</head>
+<body>
+<main>
+  <h1>Party Game</h1>
+  <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code">
+  <button id="join">Join a game</button>
+  <div class="sep">or</div>
+  <a class="btn" href="/host">Host a game on this screen</a>
+</main>
+<script>
+const code=document.getElementById("code");
+function go(){const c=code.value.trim().toUpperCase();if(c.length===4)location.href="/play?code="+c;else code.focus()}
+document.getElementById("join").onclick=go;
+code.onkeydown=e=>{if(e.key==="Enter")go()};
+</script>
+</body>
+</html>

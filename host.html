@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host</title>
+<style>
+:root{--bg:#2a1a4a;--ink:#fff7e8;--yellow:#ffd23f;--teal:#1fc8b4;--pink:#ff4f8b;--blue:#4d7cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 22px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:900px;padding:28px 20px;text-align:center}
+h2{font-size:2rem;font-weight:900;letter-spacing:-.02em;margin:.4em 0}
+.small{opacity:.75;font-size:.9rem}
+.code{font-size:6rem;font-weight:900;letter-spacing:.15em;color:var(--yellow);line-height:1.1}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0 24px}
+.chips span{background:var(--blue);padding:8px 16px;border-radius:999px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.opt{padding:22px 12px;border-radius:16px;font-weight:800;color:#fff}
+.o0{background:var(--pink)}.o1{background:var(--blue)}.o2{background:var(--yellow);color:#3a2a00}.o3{background:var(--teal);color:#12302c}
+.dim{opacity:.25}
+.board{list-style:none;padding:0;margin:20px auto;max-width:520px;text-align:left}
+.board li{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:2px solid #ffffff22}
+button{font:inherit;font-weight:900;background:var(--yellow);color:#3a2a00;border:0;border-radius:14px;padding:16px 36px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:560px){.code{font-size:4rem}.opts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const L="ABCDEFGHJKLMNPQRSTUVWXYZ";
+let code=sessionStorage.getItem("code");
+if(!code){code=Array.from({length:4},()=>L[Math.floor(Math.random()*L.length)]).join("");sessionStorage.setItem("code",code)}
+const app=document.getElementById("app");
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+let ws;
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/"+code);
+  ws.onopen=()=>ws.send(JSON.stringify({type:"hello",role:"host"}));
+  ws.onmessage=e=>render(JSON.parse(e.data));
+  ws.onclose=()=>setTimeout(connect,1500);
+}
+const send=t=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:t}))};
+function btn(label,type){const b=el("button",label);b.onclick=()=>send(type);return b}
+function board(players){const o=el("ol","","board");players.forEach(p=>{const li=el("li");li.append(el("span",p.name),el("b",p.score));o.append(li)});return o}
+function options(q,correct){const d=el("div","","opts");q.options.forEach((t,i)=>{const o=el("div",t,"opt o"+i);if(correct!==null&&correct!==i)o.classList.add("dim");d.append(o)});return d}
+function render(s){
+  if(s.type!=="state")return;
+  app.replaceChildren(el("div","Go to "+location.host+" and enter the code","small"),el("div",code,"code"));
+  if(s.phase==="lobby"){
+    app.append(el("h2",s.players.length?"Players ("+s.players.length+")":"Waiting for players"));
+    const chips=el("div","","chips");
+    s.players.forEach(p=>chips.append(el("span",p.name)));
+    app.append(chips);
+    if(s.players.length)app.append(btn("Start game","next"));
+  }else if(s.phase==="question"){
+    app.append(el("div","Question "+(s.qIndex+1)+" of "+s.total,"small"),el("h2",s.question.text),options(s.question,null));
+    const n=s.players.filter(p=>p.answered).length;
+    app.append(el("p",n+" of "+s.players.length+" answered"),btn("Show answer","reveal"));
+  }else if(s.phase==="reveal"){
+    app.append(el("h2",s.question.text),options(s.question,s.correct),board(s.players),btn(s.qIndex+1>=s.total?"Final scores":"Next question","next"));
+  }else{
+    app.append(el("h2","Game over"),board(s.players),btn("Play again","reset"));
+  }
+}
+connect();
+</script>
+</body>
+</html>

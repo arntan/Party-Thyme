@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play</title>
+<style>
+:root{--bg:#2a1a4a;--ink:#fff7e8;--yellow:#ffd23f;--teal:#1fc8b4;--pink:#ff4f8b;--blue:#4d7cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 18px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:24px 20px;text-align:center}
+h2{font-size:2rem;font-weight:900;letter-spacing:-.02em;margin:.5em 0}
+.small{opacity:.75;font-size:.9rem}
+input,button{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:18px;margin:0 0 12px}
+input{text-align:center;background:#fff7e8;color:#2a1a4a}
+button{color:#fff;cursor:pointer}
+.go{background:var(--pink)}
+.o0{background:var(--pink)}.o1{background:var(--blue)}.o2{background:var(--yellow);color:#3a2a00}.o3{background:var(--teal);color:#12302c}
+.big{padding:26px 12px;font-size:1.2rem}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+a{color:var(--yellow)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const params=new URLSearchParams(location.search);
+const code=(params.get("code")||"").toUpperCase().slice(0,4);
+const app=document.getElementById("app");
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let name=get("name")||"",pid=get("pid-"+code)||"",ws;
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/"+code);
+  ws.onopen=()=>ws.send(JSON.stringify({type:"hello",role:"player",name,playerId:pid}));
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==="joined"){pid=m.playerId;set("pid-"+code,pid)}else render(m)};
+  ws.onclose=()=>setTimeout(connect,1500);
+}
+function nameForm(){
+  app.replaceChildren(el("h2","Pick a name"));
+  const i=el("input");i.maxLength=20;i.placeholder="Your name";i.value=name;i.setAttribute("aria-label","Your name");
+  const b=el("button","Join game","go");
+  b.onclick=()=>{const n=i.value.trim();if(!n){i.focus();return}name=n;set("name",n);app.replaceChildren(el("p","Connecting…"));connect()};
+  i.onkeydown=e=>{if(e.key==="Enter")b.click()};
+  app.append(i,b);
+}
+function render(s){
+  if(s.type!=="state"||!s.you)return;
+  app.replaceChildren(el("div",name+" in room "+code,"small"));
+  if(s.phase==="lobby"){
+    app.append(el("h2","You're in!"),el("p","Waiting for the host to start."));
+  }else if(s.phase==="question"){
+    if(s.you.answer===null){
+      app.append(el("div","Question "+(s.qIndex+1)+" of "+s.total,"small"),el("h2",s.question.text));
+      s.question.options.forEach((t,i)=>{
+        const b=el("button",t,"big o"+i);
+        b.onclick=()=>{ws.send(JSON.stringify({type:"answer",choice:i}))};
+        app.append(b);
+      });
+    }else{
+      app.append(el("h2","Answer locked in"),el("p","Waiting for everyone else."));
+    }
+  }else if(s.phase==="reveal"){
+    const ok=s.you.answer===s.correct;
+    app.append(el("h2",ok?"Correct! +100":(s.you.answer===null?"Too slow":"Not this time")),el("p","Your score: "+s.you.score));
+  }else{
+    app.append(el("h2","Game over"),el("p","Final score: "+s.you.score));
+  }
+}
+if(code.length!==4){
+  const p=el("p","That room code doesn't look right. ");
+  const a=el("a","Go back and enter it again");a.href="/";p.append(a);app.append(p);
+}else if(name){connect()}else{nameForm()}
+</script>
+</body>
+</html>
