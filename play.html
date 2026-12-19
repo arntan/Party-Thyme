@@ -20,6 +20,7 @@ const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-play
   if(m.type==="need_name")nameForm("");
   else if(m.type==="joined")store.set("pt-player-"+code,m.token);
   else if(m.type==="view"){
+    setTM(m);
     const k=m.status+m.g.phase+m.g.ri,same=k===key;key=k;view=m;
     if(same&&document.activeElement===ta)return;
     draw();
@@ -39,27 +40,34 @@ const nameOf=id=>(view.players.find(p=>p.id===id)||{}).name||"?";
 const send=(o)=>api.send(o);
 function drag(chip,id){
   chip.onpointerdown=e=>{
-    const x0=e.clientX,y0=e.clientY;let ghost=null;
+    const x0=e.clientX,y0=e.clientY;let ghost=null,over=null;
     chip.setPointerCapture(e.pointerId);
+    const hit=ev=>{const t=document.elementFromPoint(ev.clientX,ev.clientY-40);return t&&t.closest("[data-sid]")};
+    const done=()=>{chip.onpointermove=chip.onpointerup=chip.onpointercancel=null;if(ghost)ghost.remove();if(over)over.classList.remove("over")};
     chip.onpointermove=ev=>{
-      if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){ghost=chip.cloneNode(true);ghost.style.cssText="position:fixed;pointer-events:none;opacity:.85;z-index:9";document.body.append(ghost)}
-      if(ghost){ghost.style.left=ev.clientX-30+"px";ghost.style.top=ev.clientY-20+"px"}
+      if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){ghost=chip.cloneNode(true);ghost.style.cssText="position:fixed;pointer-events:none;opacity:.92;z-index:9;transform:scale(1.15)";document.body.append(ghost)}
+      if(ghost){
+        ghost.style.left=ev.clientX-40+"px";ghost.style.top=ev.clientY-60+"px";
+        const c=hit(ev);if(c!==over){if(over)over.classList.remove("over");over=c;if(c)c.classList.add("over")}
+      }
     };
     chip.onpointerup=ev=>{
-      chip.onpointermove=chip.onpointerup=null;
-      if(ghost){ghost.remove();const t=document.elementFromPoint(ev.clientX,ev.clientY),c=t&&t.closest("[data-sid]");if(c)send({type:"match",sid:c.dataset.sid,who:id})}
-      else{sel=sel===id?null:id;draw()}
+      const dragged=!!ghost,c=dragged&&hit(ev);done();
+      if(c)send({type:"match",sid:c.dataset.sid,who:id});else if(!dragged){sel=sel===id?null:id;draw()}
     };
+    chip.onpointercancel=done;
   };
 }
 function secretBox(){
   mode="secret";ta.value=view.g.secret;ta.placeholder="Write a true secret about yourself...";
   app.append(ta,el("div","Saved automatically. Only you can see this until your round.","small"));
 }
-function draw(){
+function draw(){draw0();tickTimers()}
+function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
   app.replaceChildren(el("div","Room "+code+(me?"  |  "+me.name:""),"small"));
+  if(g.deadline)app.append(timerEl());
   ta.maxLength=view.settings.maxChars;
   if(view.status==="lobby"){app.append(el("h2","Write your secret"));secretBox();return}
   if(g.phase==="final"){
@@ -88,7 +96,7 @@ function draw(){
   }else if(g.phase==="match"){
     if(g.locked){app.append(el("h2","Locked in"),el("p","Waiting for the others."));return}
     if(!g.st.length){app.append(el("h2","Nothing to match"),el("p","Waiting for the others."));return}
-    app.append(el("h2","Who wrote each fake?"),el("p","Drag a name onto a statement, or tap a name then tap a statement.","small"));
+    app.append(el("h2","Who wrote each fake?"),el("p","Drag a name onto a statement, or tap a name then tap a statement.","small"),el("div","Extra points: "+(subj?"+200":"+100")+" for each correct author, plus a speed bonus.","note"));
     const used=new Set(Object.values(g.assign));
     g.st.forEach(x=>{
       const c=el("div","","card"),w=g.assign[x.id];c.dataset.sid=x.id;
@@ -104,8 +112,22 @@ function draw(){
     const real=g.st.find(x=>x.truth);
     app.append(el("h2",g.skipped?"Round skipped":(g.mine?"+"+g.mine+" points":"No points this round")));
     if(real)app.append(el("div","The real secret was","small"),el("p",real.text));
-    app.append(el("p","Your score: "+myScore),el("div","Waiting for the host to continue.","small"));
+    app.append(el("p","Your score: "+myScore),board(g.scores),el("div","Next round starts automatically.","small"));
   }
+}
+// Any player can show the TV view on their own device (for example to cast or mirror it to a TV).
+if(window.top===window){
+  const tv=el("button","TV view","alt");
+  tv.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
+  document.body.append(tv);let fr=null;
+  tv.onclick=()=>{
+    if(!fr){
+      fr=document.createElement("iframe");fr.src="/tv/"+code;fr.title="TV view";
+      fr.style.cssText="position:fixed;z-index:5;left:0;right:0;bottom:0;top:calc(50px + env(safe-area-inset-top,0px));width:100%;border:0;background:#2a1a4a;display:none";
+      document.body.append(fr);
+    }
+    const on=fr.style.display!=="none";fr.style.display=on?"none":"block";app.style.display=on?"":"none";tv.textContent=on?"TV view":"Back";
+  };
 }
 </script>
 </body>

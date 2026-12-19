@@ -37,6 +37,42 @@ canvas{width:min(260px,70vw,50vh);height:auto;image-rendering:pixelated;border-r
 .lobby{display:grid;gap:8px 32px;grid-template-columns:1fr}
 @media (min-width:720px){.lobby{grid-template-columns:auto 1fr;align-items:start;text-align:left}.lobby .left{text-align:center}.chips{justify-content:flex-start}}
 @media (max-height:520px){.code{font-size:3rem}main{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}}
+.tm{margin:6px 0 14px}
+.secs{font-size:3rem;font-weight:900;line-height:1}
+main.wide .secs{font-size:5rem}
+.bar{height:16px;border-radius:99px;background:#ffffff22;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:100%;background:var(--t);transition:width .25s linear}
+.tm.low .bar i{background:var(--y)}.tm.low .secs{color:var(--y)}
+.tm.crit .bar i{background:var(--p)}.tm.crit .secs{color:var(--p);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.tm.crit .secs{animation:none}}
+.tv button,.tv .ctl,.tv .chips b,.tv .ctlbar{display:none!important}
+.chips span{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.over{outline:3px dashed var(--y);outline-offset:2px}
+.note{background:#ffffff14;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:.9rem}
+main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:1.4vh;text-align:left;font-size:clamp(11px,2.7vh,22px);padding:max(1.6vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.6vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
+.stage h2{font-size:1.7em;margin:0;line-height:1.15}
+.stage .small{font-size:.75em}
+.stage .top{display:flex;justify-content:space-between;align-items:center;gap:2vw}
+.stage .top .tm{margin:0;min-width:18vw;text-align:center}
+.stage .secs{font-size:2.4em}
+.stage .bar{height:.7em;margin-top:.3em}
+.stage .body{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:2vw}
+.stage .body.one{grid-template-columns:1fr}
+.stage .stmts{display:grid;grid-auto-rows:1fr;gap:1.2vh;min-height:0;overflow:auto}
+.stage .card{margin:0;padding:.5em .9em;display:flex;flex-direction:column;justify-content:center}
+.stage .side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1vh;text-align:center}
+.stage .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.4em;gap:.4em}
+.stage .big{font-size:2.4em;font-weight:900;color:var(--y);line-height:1}
+.stage .note{font-size:.85em;margin:0}
+.stage .board{max-width:none;margin:0;width:100%}
+.stage .board li{padding:.3em .7em}
+.stage .podium{margin:0;align-self:end}
+.stage .pod .medal{font-size:2.4em}
+.stage .pod.h0 .block{height:16vh}.stage .pod.h1 .block{height:11vh}.stage .pod.h2 .block{height:7vh}
+.stage .ctlbar{display:flex;gap:1.2vw}
+.stage button{display:inline-block;width:auto;margin:0;padding:.45em 1.1em;font-size:.9em}
+@media (max-aspect-ratio:1/1){main.stage{height:auto;min-height:100dvh}.stage .body{grid-template-columns:1fr}.stage .stmts{overflow:visible}}
 </style>
 <script>
 const $=s=>document.querySelector(s);
@@ -63,6 +99,20 @@ function podium(sc){
   });
   return row;
 }
+// Visual countdown: a number plus a bar that turns yellow, then pink and pulsing, as time runs out.
+const TM={start:0,deadline:0,skew:0};
+function setTM(m){TM.skew=m.now-Date.now();TM.start=m.g.start;TM.deadline=m.g.deadline}
+function timerEl(){const w=el("div","","tm"),b=el("div","","bar");b.append(el("i"));w.append(el("div","","secs"),b);return w}
+function tickTimers(){
+  document.querySelectorAll(".tm").forEach(w=>{
+    if(!TM.deadline){w.style.display="none";return}
+    w.style.display="";
+    const left=Math.max(0,TM.deadline-Date.now()-TM.skew),f=Math.min(1,left/Math.max(1,TM.deadline-TM.start)),s=Math.ceil(left/1000);
+    w.className="tm"+(s<=5?" crit":f<=.33?" low":"");
+    w.firstChild.textContent=s;w.lastChild.firstChild.style.width=f*100+"%";
+  });
+}
+setInterval(tickTimers,200);
 // Draws a QR code (needs the qrcode-generator library); returns false if it did not load.
 function drawQR(canvas,text){
   if(typeof qrcode!=="function")return false;

@@ -49,12 +49,12 @@ export function advance(g, players, now) {
   if (g.phase === "intro") go(g, "fakes", c.fakeSecs, now);
   else if (g.phase === "fakes") {
     const f = Object.entries(r.fakes);
-    if (!f.length) { r.skipped = true; go(g, "reveal", 0, now); return; }
+    if (!f.length) { r.skipped = true; go(g, "reveal", 5, now); return; }
     const truth = (g.secrets[r.subject] || "").trim() || "(no secret)";
     r.st = shuffle([{ text: truth, truth: true }, ...f.map(([by, text]) => ({ text, by }))]).map((x, i) => ({ ...x, id: "s" + i }));
     go(g, "truth", c.truthSecs, now); r.t.truth = [now, g.deadline];
   } else if (g.phase === "truth") { go(g, "match", c.matchSecs, now); r.t.match = [now, g.deadline]; }
-  else if (g.phase === "match") { tally(g); go(g, "reveal", 0, now); }
+  else if (g.phase === "match") { tally(g); go(g, "reveal", c.revealSecs || 15, now); }
   else if (g.phase === "reveal") next(g, now);
 }
 
@@ -103,7 +103,7 @@ export function handle(g, players, cfg, me, m, now) {
 export function view(g, players, me) {
   const r = g.r, pid = me.id, nm = (id) => players.find((p) => p.id === id)?.name || "?";
   const scores = players.map((p) => ({ id: p.id, name: p.name, score: g.scores[p.id] || 0 })).sort((a, b) => b.score - a.score);
-  const v = { phase: g.phase, deadline: g.deadline, ri: g.ri, total: g.order.length, scores, need: players.length - 1 };
+  const v = { phase: g.phase, deadline: g.deadline, start: g.start, ri: g.ri, total: g.order.length, scores, need: players.length - 1 };
   if (g.phase === "lobby") v.ready = players.filter((p) => (g.secrets[p.id] || "").trim()).map((p) => p.id);
   if (pid) v.secret = g.secrets[pid] || "";
   if (!r) return v;

@@ -17,6 +17,7 @@ const GAMES = [
       { key: "fakeSecs", label: "Fake secret time (seconds)", def: 30, min: 5, max: 300, step: 5 },
       { key: "truthSecs", label: "Truth guessing time (seconds)", def: 15, min: 5, max: 300, step: 5 },
       { key: "matchSecs", label: "Author matching time (seconds)", def: 30, min: 5, max: 300, step: 5 },
+      { key: "revealSecs", label: "Reveal and scores time (seconds)", def: 15, min: 5, max: 60, step: 5 },
       { key: "maxChars", label: "Secret length limit (characters)", def: 120, min: 20, max: 300, step: 10 },
     ],
   },
@@ -65,7 +66,7 @@ export default {
     }
     if ((m = p.match(/^\/api\/rooms\/([A-Za-z]{4})$/))) return room(env, m[1].toUpperCase()).fetch("https://room/info");
     if ((m = p.match(/^\/ws\/([A-Za-z]{4})$/))) return room(env, m[1].toUpperCase()).fetch(req);
-    if (/^\/host\/[A-Za-z]{4}$/.test(p)) return html(hostPage);
+    if (/^\/(host|tv)\/[A-Za-z]{4}$/.test(p)) return html(hostPage);
     if (/^\/(j|play)\/[A-Za-z]{4}$/.test(p)) return html(playPage);
     return new Response("Not found", { status: 404 });
   },
@@ -256,6 +257,8 @@ export class Room extends DurableObject {
         return this.send(ws, { type: "error", fatal: true, msg: "This device is not the host of this room" });
       }
       this.sockets.set(ws, { role: "host" });
+    } else if (m.role === "tv") {
+      this.sockets.set(ws, { role: "tv" }); // read-only big-screen view, open to anyone with the room code
     } else {
       const h = token && (await sha(token));
       let p = h && s.players.find((x) => x.token === h);

@@ -11,27 +11,31 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const code=location.pathname.split("/")[2].toUpperCase();
+const TV=location.pathname.startsWith("/tv/"); // TV view: read-only big screen, open to anyone in the room
+if(TV)document.body.classList.add("tv");
 const app=$("#app");
-let v=null,skew=0;
-const api=connect(code,()=>({type:"hello",role:"host",token:store.get("pt-host-"+code)||""}),m=>{
-  if(m.type==="view"){v=m;skew=m.now-Date.now();draw()}
-  else if(m.type==="error")stop(m.msg);
+let v=null;
+const api=connect(code,()=>({type:"hello",role:TV?"tv":"host",token:store.get("pt-host-"+code)||""}),m=>{
+  if(m.type==="view"){v=m;setTM(m);draw()}
+  else if(m.type==="error"){if(!TV&&m.fatal&&/not the host/.test(m.msg)){location.replace("/tv/"+code);return}stop(m.msg)}
   else if(m.type==="ended")stop("This room has ended.");
 });
 const btn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>api.send({type:t});return b};
-setInterval(()=>{const t=$("#t");if(t&&v&&v.g.deadline)t.textContent=Math.max(0,Math.ceil((v.g.deadline-Date.now()-skew)/1000))},250);
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function draw(){
-  app.replaceChildren(el("div","Party Thyme  |  "+v.game.name,"small"));
+  app.replaceChildren();
   if(v.status==="lobby")lobby();else play();
+  tickTimers();
 }
 function lobby(){
+  app.className="wide";
   const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
   left.append(cv,el("div",code,"code"));
   if(!drawQR(cv,url)){cv.remove();left.prepend(el("div",url,"small"))}
-  right.append(el("h2","Scan to join, or go to "+location.host+" and enter the code"),
+  right.append(el("div","Party Thyme  |  "+v.game.name,"small"),
+    el("h2","Scan to join, or go to "+location.host+" and enter the code"),
     el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players"),
-    el("p","Everyone writes a true secret about themselves on their phone. A tick means they are ready. Want to play too? Tap Play at the top right (only if this screen is not shown to the room).","small"));
+    el("p","Everyone writes a true secret about themselves on their phone. A tick means they are ready.","small"));
   const chips=el("div","","chips");
   v.players.forEach(p=>{
     const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(v.g.ready.includes(p.id)?" \u2713":""),p.online?"":"off");
@@ -39,7 +43,7 @@ function lobby(){
     s.append(x);chips.append(s);
   });
   const bot=el("button","Add a bot (for testing)","alt");bot.onclick=()=>api.send({type:"addbot"});
-  const card=el("div","","card");card.append(el("div","Game settings","small"));
+  const card=el("div","","card ctl");card.append(el("div","Game settings","small"));
   v.game.settings.forEach(d=>{
     const val=v.settings[d.key],row=el("div","","set");
     const dn=el("button","-","alt"),up=el("button","+","alt");
@@ -50,46 +54,62 @@ function lobby(){
   });
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  right.append(chips,bot,card,b);wrap.append(left,right);app.append(wrap);
+  right.append(chips,bot,card,b,el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  wrap.append(left,right);app.append(wrap);
 }
-// Lets the host play on this same device: switches between the TV view and their own player screen.
-const tog=el("button","Play","alt");
-tog.style.cssText="position:fixed;z-index:5;width:auto;margin:0;padding:10px 20px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))";
-document.body.append(tog);
-let pf=null;
-tog.onclick=()=>{
-  if(!pf){
-    pf=document.createElement("iframe");pf.src="/j/"+code;pf.title="Your player screen";
-    pf.style.cssText="position:fixed;z-index:4;left:0;right:0;bottom:0;top:calc(62px + env(safe-area-inset-top,0px));width:100%;height:calc(100% - 62px - env(safe-area-inset-top,0px));border:0;background:#2a1a4a;display:none";
-    document.body.append(pf);
-  }
-  const on=pf.style.display!=="none";
-  pf.style.display=on?"none":"block";app.style.display=on?"":"none";tog.textContent=on?"Play":"TV view";
-};
-const timer=()=>{const t=el("div","","code");t.id="t";return t};
 function stmt(x,rev){
   const c=el("div","","card");
   c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
   if(rev)c.append(el("div",x.truth?"Picked by: "+(x.voters.join(", ")||"nobody"):"Written by "+x.by+(x.voters.length?" - fooled: "+x.voters.join(", "):""),"small"));
   return c;
 }
+// Game screens: laid out to fit one 16:9 screen with no scrolling.
 function play(){
-  const g=v.g,sub=g.subject&&g.subject.name;
-  if(g.phase==="final"){
-    app.append(el("h2","Final results"),podium(g.scores),board(g.scores),btn("Play again","again"),btn("Back to lobby","lobby","alt"));return;
+  app.className="stage";
+  const g=v.g,sub=g.subject&&g.subject.name,fin=g.phase==="final";
+  const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,truth:"Which is "+sub+"'s real secret?",match:"Who wrote each fake?",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
+  const top=el("div","","top"),l=el("div");
+  l.append(el("div",fin?"Party Thyme  |  Room "+code:"Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"),el("h2",title));
+  top.append(l);if(g.deadline)top.append(timerEl());
+  const body=el("div","","body"),side=el("aside","","side"),stm=el("div","","stmts");
+  if(fin)body.append(podium(g.scores),board(g.scores));
+  else if(g.phase==="intro"||g.phase==="fakes"){
+    body.className="body one";const h=el("div","","hero");
+    if(g.phase==="intro")h.append(el("div","Everyone else: get ready to write a fake secret about "+sub));
+    else h.append(el("div",g.done+" / "+g.need,"big"),el("div","fake secrets submitted"));
+    body.append(h);
+  }else{
+    if(g.phase==="reveal"){
+      g.st.forEach(x=>stm.append(stmt(x,true)));
+      if(g.d.length)side.append(el("div","Points this round","small"),board(g.d.map(x=>({name:x.name,score:"+"+x.d}))));
+      side.append(el("div","Scores","small"),board(g.scores),el("div","Next round starts automatically","small"));
+    }else{
+      g.st.forEach(x=>stm.append(stmt(x)));
+      if(g.phase==="match")side.append(el("div","Extra points for matching authors: +100 each (+200 for "+sub+"), plus a speed bonus","note"));
+      side.append(el("div",g.phase==="truth"?"Votes in":"Locked in","small"),el("div",g.done+" / "+g.need,"big"),el("div","Scores","small"),board(g.scores));
+    }
+    body.append(stm,side);
   }
-  app.append(el("div","Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"));
-  if(g.phase==="intro")app.append(el("h2",sub+" is up!"),el("p","Everyone else: get ready to write a fake secret about "+sub+"."),timer());
-  else if(g.phase==="fakes")app.append(el("h2","Write a fake secret about "+sub),timer(),el("p",g.done+" of "+g.need+" submitted"),btn("Skip timer","next","alt"));
-  else if(g.phase==="truth")app.append(el("h2","Which one is "+sub+"'s real secret?"),timer(),...g.st.map(x=>stmt(x)),el("p",g.done+" of "+g.need+" voted"),btn("Skip timer","next","alt"));
-  else if(g.phase==="match")app.append(el("h2","Who wrote each fake?"),timer(),...g.st.map(x=>stmt(x)),el("p",g.done+" locked in"),btn("Skip timer","next","alt"));
-  else{
-    app.append(el("h2",g.skipped?"Nobody wrote a fake, round skipped":"The reveal"));
-    g.st.forEach(x=>app.append(stmt(x,true)));
-    if(g.d.length)app.append(el("div","Points this round","small"),board(g.d.map(x=>({name:x.name,score:"+"+x.d}))));
-    app.append(el("div","Scores","small"),board(g.scores),btn("Next","next"));
-  }
-  app.append(btn("End game now","end","alt"));
+  const bar=el("div","","ctlbar");
+  if(fin)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
+  else bar.append(btn("Skip","next","alt"),btn("End game","end","alt"));
+  app.append(top,body,bar);
+}
+// The host can also play on this same device: switch between the TV view and their own player screen.
+if(!TV){
+  const tog=el("button","Play","alt");
+  tog.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:10px 20px;bottom:max(10px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right))";
+  document.body.append(tog);
+  let pf=null;
+  tog.onclick=()=>{
+    if(!pf){
+      pf=document.createElement("iframe");pf.src="/j/"+code;pf.title="Your player screen";
+      pf.style.cssText="position:fixed;z-index:5;left:0;right:0;top:env(safe-area-inset-top,0px);bottom:calc(60px + env(safe-area-inset-bottom,0px));width:100%;border:0;background:#2a1a4a;display:none";
+      document.body.append(pf);
+    }
+    const on=pf.style.display!=="none";
+    pf.style.display=on?"none":"block";app.style.display=on?"":"none";tog.textContent=on?"Play":"TV view";
+  };
 }
 </script>
 </body>
