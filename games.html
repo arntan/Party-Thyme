@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host a Game - Party Thyme</title>
+<!--COMMON-->
+</head>
+<body>
+<main>
+  <h1>Pick a game</h1>
+  <div id="list"><p>Loading…</p></div>
+  <div class="err" id="err"></div>
+  <a href="/" style="color:var(--y)">Back</a>
+</main>
+<script>
+async function host(id){
+  try{
+    const r=await (await fetch("/api/rooms",{method:"POST",body:JSON.stringify({gameId:id})})).json();
+    if(!r.code)throw new Error();
+    store.set("pt-host-"+r.code,r.hostToken);
+    location.href="/host/"+r.code;
+  }catch(e){$("#err").textContent="Could not create a room, please try again"}
+}
+fetch("/api/games").then(r=>r.json()).then(games=>{
+  const list=$("#list");list.replaceChildren();
+  games.forEach(g=>{
+    const card=el("div","","card");
+    const b=el("button","Host this game");b.onclick=()=>host(g.id);
+    card.append(el("h2",g.name),el("p",g.blurb),el("p",g.minPlayers+"+ players","small"),b);
+    list.append(card);
+  });
+}).catch(()=>{$("#list").textContent="Could not load games"});
+</script>
+</body>
+</html>

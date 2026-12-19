@@ -1,0 +1,51 @@
+<style>
+:root{--bg:#2a1a4a;--ink:#fff7e8;--y:#ffd23f;--t:#1fc8b4;--p:#ff4f8b;--b:#4d7cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 18px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:640px;padding:28px 20px;text-align:center}
+main.wide{max-width:1000px}
+h1{font-size:2.6rem;font-weight:900;letter-spacing:-.03em;margin:0 0 20px;color:var(--y)}
+h2{font-size:1.7rem;font-weight:900;margin:.4em 0}
+.small{opacity:.75;font-size:.9rem}
+input,button,a.btn{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px;margin:0 0 12px;text-decoration:none;text-align:center}
+input{background:#fff7e8;color:#2a1a4a}
+button,a.btn{background:var(--p);color:#fff;cursor:pointer}
+.alt{background:var(--t)!important;color:#12302c!important}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.code{font-size:4.5rem;font-weight:900;letter-spacing:.15em;color:var(--y);line-height:1.1}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}
+.chips span{background:var(--b);padding:8px 16px;border-radius:999px}
+.chips .off{opacity:.45}
+.chips b{cursor:pointer;margin-left:8px}
+.err{color:#ffb4b4;min-height:1.4em}
+.card{background:#ffffff14;border-radius:16px;padding:18px;margin:0 0 14px;text-align:left}
+canvas{width:260px;max-width:70vw;height:auto;image-rendering:pixelated;border-radius:12px}
+</style>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+// Opens a websocket to a room and reconnects after drops, unless the server says it is final.
+function connect(code,hello,onMsg){
+  let ws,dead=false;
+  const api={send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}};
+  function open(){
+    ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/"+code);
+    ws.onopen=()=>api.send(hello());
+    ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==="ended"||(m.type==="error"&&m.fatal))dead=true;onMsg(m)};
+    ws.onclose=()=>{if(!dead)setTimeout(open,1500)};
+  }
+  open();return api;
+}
+// Draws a QR code (needs the qrcode-generator library); returns false if it did not load.
+function drawQR(canvas,text){
+  if(typeof qrcode!=="function")return false;
+  const q=qrcode(0,"M");q.addData(text);q.make();
+  const n=q.getModuleCount(),px=Math.max(2,Math.floor(400/(n+8)));
+  canvas.width=canvas.height=px*(n+8);
+  const c=canvas.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle="#000";
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect((k+4)*px,(r+4)*px,px,px);
+  return true;
+}
+</script>

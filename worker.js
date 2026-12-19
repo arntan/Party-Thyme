@@ -1,29 +1,60 @@
 import { DurableObject } from "cloudflare:workers";
 import indexPage from "./index.html";
+import gamesPage from "./games.html";
 import hostPage from "./host.html";
 import playPage from "./play.html";
+import common from "./common.html";
 
-// Edit these questions to make your own game. "answer" is the position of the
-// right option, starting at 0 (0 = first option, 1 = second, and so on).
-const QUESTIONS = [
-  { q: "Which planet is known as the Red Planet?", options: ["Venus", "Mars", "Jupiter", "Mercury"], answer: 1 },
-  { q: "How many legs does a spider have?", options: ["6", "8", "10", "12"], answer: 1 },
-  { q: "What is the largest ocean on Earth?", options: ["Atlantic", "Indian", "Pacific", "Arctic"], answer: 2 },
+// Game registry: add a new game here. The platform only needs this metadata.
+const GAMES = [
+  {
+    id: "inconvenient-truths",
+    version: "0.1.0",
+    name: "Inconvenient Truths",
+    blurb: "Spot the real secret among the fakes, then work out who wrote each one.",
+    minPlayers: 4,
+  },
 ];
 
-const PAGES = { "/": indexPage, "/host": hostPage, "/play": playPage };
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
+const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
+
+const html = (page) =>
+  new Response(page.replace("<!--COMMON-->", common), {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+const json = (o, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+const rand = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async (t) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))));
+const room = (env, code) => env.ROOMS.get(env.ROOMS.idFromName(code));
 
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname.startsWith("/ws/")) {
-      const code = url.pathname.split("/")[2].toUpperCase().slice(0, 4);
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(request);
+  async fetch(req, env) {
+    const p = new URL(req.url).pathname;
+    let m;
+    if (p === "/") return html(indexPage);
+    if (p === "/games") return html(gamesPage);
+    if (p === "/api/games") return json(GAMES);
+    if (p === "/api/rooms" && req.method === "POST") {
+      const { gameId } = await req.json().catch(() => ({}));
+      if (!GAMES.some((g) => g.id === gameId)) return json({ error: "Unknown game" }, 400);
+      for (let i = 0; i < 8; i++) {
+        const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => ALPHABET[b % ALPHABET.length]).join("");
+        const hostToken = rand(16);
+        const r = await room(env, code).fetch("https://room/init", {
+          method: "POST",
+          body: JSON.stringify({ code, gameId, hostToken }),
+        });
+        if (r.ok) return json({ code, hostToken });
+      }
+      return json({ error: "Please try again" }, 503);
     }
-    const page = PAGES[url.pathname];
-    if (page) {
-      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
-    }
+    if ((m = p.match(/^\/api\/rooms\/([A-Za-z]{4})$/))) return room(env, m[1].toUpperCase()).fetch("https://room/info");
+    if ((m = p.match(/^\/ws\/([A-Za-z]{4})$/))) return room(env, m[1].toUpperCase()).fetch(req);
+    if (/^\/host\/[A-Za-z]{4}$/.test(p)) return html(hostPage);
+    if (/^\/(j|play)\/[A-Za-z]{4}$/.test(p)) return html(playPage);
     return new Response("Not found", { status: 404 });
   },
 };
@@ -31,102 +62,130 @@ export default {
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.players = new Map(); // playerId -> { name, score, answer }
+    this.s = null; // room state, saved to storage after every change
     this.sockets = new Map(); // socket -> { role, id }
-    this.phase = "lobby"; // lobby | question | reveal | end
-    this.qIndex = -1;
+    ctx.blockConcurrencyWhile(async () => {
+      this.s = (await ctx.storage.get("room")) || null;
+    });
   }
 
-  async fetch(request) {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Expected a websocket", { status: 426 });
+  async save() {
+    this.s.last = Date.now();
+    await this.ctx.storage.put("room", this.s);
+    await this.ctx.storage.setAlarm(this.s.last + EXPIRY);
+  }
+
+  async alarm() {
+    for (const ws of this.sockets.keys()) {
+      this.send(ws, { type: "ended" });
+      try { ws.close(1000, "expired"); } catch {}
     }
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
+    this.sockets.clear();
+    await this.ctx.storage.deleteAll();
+    this.s = null;
+  }
+
+  async fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (path === "/init") {
+      if (this.s) return new Response("exists", { status: 409 });
+      const { code, gameId, hostToken } = await req.json();
+      this.s = { code, gameId, host: await sha(hostToken), status: "lobby", players: [] };
+      await this.save();
+      return new Response("ok");
+    }
+    if (path === "/info") return json({ exists: !!this.s, gameId: this.s?.gameId, status: this.s?.status });
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
+    const [client, server] = Object.values(new WebSocketPair());
     server.accept();
-    server.addEventListener("message", (e) => this.onMessage(server, e.data));
-    server.addEventListener("close", () => this.sockets.delete(server));
-    server.addEventListener("error", () => this.sockets.delete(server));
+    server.addEventListener("message", (e) => this.onMsg(server, e.data));
+    server.addEventListener("close", () => this.drop(server));
+    server.addEventListener("error", () => this.drop(server));
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  onMessage(ws, raw) {
-    let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
+  send(ws, o) {
+    try { ws.send(JSON.stringify(o)); } catch {}
+  }
 
-    if (msg.type === "hello") {
-      if (msg.role === "host") {
-        this.sockets.set(ws, { role: "host" });
-      } else if (msg.role === "player") {
-        const name = String(msg.name || "").trim().slice(0, 20);
-        if (!name) return;
-        let id = msg.playerId;
-        let p = id && this.players.get(id);
-        if (!p) {
-          if (this.players.size >= 20) return;
-          id = crypto.randomUUID();
-          p = { name, score: 0, answer: null };
-          this.players.set(id, p);
-        } else {
-          p.name = name;
-        }
-        this.sockets.set(ws, { role: "player", id });
-        ws.send(JSON.stringify({ type: "joined", playerId: id }));
-      }
-      return this.broadcast();
-    }
-
-    const meta = this.sockets.get(ws);
-    if (!meta) return;
-
-    if (meta.role === "host") {
-      if (msg.type === "next" && (this.phase === "lobby" || this.phase === "reveal")) {
-        this.qIndex++;
-        for (const p of this.players.values()) p.answer = null;
-        this.phase = this.qIndex >= QUESTIONS.length ? "end" : "question";
-      } else if (msg.type === "reveal" && this.phase === "question") {
-        const q = QUESTIONS[this.qIndex];
-        for (const p of this.players.values()) if (p.answer === q.answer) p.score += 100;
-        this.phase = "reveal";
-      } else if (msg.type === "reset") {
-        this.phase = "lobby";
-        this.qIndex = -1;
-        for (const p of this.players.values()) { p.score = 0; p.answer = null; }
-      }
-    } else if (meta.role === "player" && msg.type === "answer" && this.phase === "question") {
-      const p = this.players.get(meta.id);
-      const choice = Number(msg.choice);
-      if (p && p.answer === null && Number.isInteger(choice) && choice >= 0 && choice < 4) {
-        p.answer = choice;
-      }
-    }
-    this.broadcast();
+  drop(ws) {
+    if (this.sockets.delete(ws) && this.s) this.broadcast();
   }
 
   broadcast() {
-    for (const ws of this.sockets.keys()) this.sendState(ws);
+    for (const [ws, me] of this.sockets) this.send(ws, this.view(me));
   }
 
-  sendState(ws) {
-    const meta = this.sockets.get(ws);
-    const q = QUESTIONS[this.qIndex];
-    const showQ = q && (this.phase === "question" || this.phase === "reveal");
-    const players = [...this.players.values()]
-      .map((p) => ({ name: p.name, score: p.score, answered: p.answer !== null }))
-      .sort((a, b) => b.score - a.score);
-    const msg = {
-      type: "state",
-      phase: this.phase,
-      qIndex: this.qIndex,
-      total: QUESTIONS.length,
-      question: showQ ? { text: q.q, options: q.options } : null,
-      correct: this.phase === "reveal" ? q.answer : null,
-      players,
+  view(me) {
+    const s = this.s;
+    const game = GAMES.find((g) => g.id === s.gameId);
+    const online = new Set([...this.sockets.values()].filter((x) => x.role === "player").map((x) => x.id));
+    return {
+      type: "view",
+      role: me.role,
+      you: me.id || null,
+      code: s.code,
+      status: s.status,
+      game: { id: game.id, name: game.name, minPlayers: game.minPlayers },
+      players: s.players.map((p) => ({ id: p.id, name: p.name, online: online.has(p.id) })),
     };
-    if (meta.role === "player") {
-      const p = this.players.get(meta.id);
-      msg.you = { answer: p.answer, score: p.score };
+  }
+
+  async onMsg(ws, raw) {
+    if (typeof raw !== "string" || raw.length > 2000) return;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!this.s) return this.send(ws, { type: "ended" });
+    if (m.type === "hello") return this.hello(ws, m);
+    const me = this.sockets.get(ws);
+    if (!me || me.role !== "host") return; // only the host can send controls
+    const s = this.s;
+    if (m.type === "start" && s.status === "lobby") {
+      const game = GAMES.find((g) => g.id === s.gameId);
+      if (s.players.length < game.minPlayers) return this.send(ws, { type: "error", msg: "Not enough players yet" });
+      s.status = "playing";
+    } else if (m.type === "lobby" && s.status !== "lobby") {
+      s.status = "lobby";
+    } else if (m.type === "kick" && s.status === "lobby") {
+      s.players = s.players.filter((p) => p.id !== m.id);
+      for (const [sock, x] of this.sockets) {
+        if (x.role === "player" && x.id === m.id) {
+          this.send(sock, { type: "error", fatal: true, msg: "You were removed from this room" });
+          this.sockets.delete(sock);
+        }
+      }
+    } else return;
+    await this.save();
+    this.broadcast();
+  }
+
+  async hello(ws, m) {
+    const s = this.s;
+    const token = String(m.token || "");
+    if (m.role === "host") {
+      if (!token || (await sha(token)) !== s.host) {
+        return this.send(ws, { type: "error", fatal: true, msg: "This device is not the host of this room" });
+      }
+      this.sockets.set(ws, { role: "host" });
+    } else {
+      const h = token && (await sha(token));
+      let p = h && s.players.find((x) => x.token === h);
+      if (!p) {
+        const name = String(m.nickname || "").trim().slice(0, 16);
+        if (!name) return this.send(ws, { type: "need_name" });
+        if (s.status !== "lobby") return this.send(ws, { type: "error", fatal: true, msg: "This game has already started" });
+        if (s.players.length >= 50) return this.send(ws, { type: "error", fatal: true, msg: "This room is full" });
+        if (s.players.some((x) => x.name.toLowerCase() === name.toLowerCase())) {
+          return this.send(ws, { type: "error", msg: "That name is taken, try another" });
+        }
+        const secret = rand(16);
+        p = { id: rand(4), token: await sha(secret), name };
+        s.players.push(p);
+        this.send(ws, { type: "joined", token: secret });
+      }
+      this.sockets.set(ws, { role: "player", id: p.id });
     }
-    try { ws.send(JSON.stringify(msg)); } catch {}
+    await this.save();
+    this.broadcast();
   }
 }
