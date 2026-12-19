@@ -12,7 +12,7 @@
 <script>
 const code=location.pathname.split("/")[2].toUpperCase();
 const app=$("#app");
-let nick="",view=null,key="",sel=null,tm=null,mode="secret";
+let nick="",view=null,key="",sel=null,tm=null,mode="secret",hview="setup";
 const ta=el("textarea");ta.rows=4;ta.setAttribute("aria-label","Your text");
 ta.oninput=()=>{if(mode!=="secret")return;clearTimeout(tm);tm=setTimeout(flush,400)};
 ta.onblur=flush;
@@ -53,16 +53,21 @@ function hostCard(){
     row.append(el("span",d.label),dn,el("b",String(val)),up);card.append(row);
   });
   const start=hbtn("Start game","start");start.disabled=!view.players.length;
-  card.append(hbtn("Add a bot (for testing)","addbot","alt"),start);
+  const ws=el("button","Write my secret","alt");ws.onclick=()=>{hview="secret";draw()};
+  card.append(el("div",g.secret?"Your secret is saved \u2713":"You have not written your secret yet","small"),ws,hbtn("Add a bot (for testing)","addbot","alt"),start);
   return card;
 }
 function hostExtras(){
   if(!HT||!view)return;
   const g=view.g;
-  if(g.phase==="lobby"){app.append(hostCard());return}
+  if(g.phase==="lobby"){
+    if(hview==="setup")app.append(hostCard());
+    else{const b=el("button","Back to host setup","alt");b.onclick=()=>{hview="setup";draw()};app.append(b)}
+    return;
+  }
   const bar=el("div","","hbar");
   if(g.phase==="final")bar.append(hbtn("Play again","again"),hbtn("Back to lobby","lobby","alt"));
-  else bar.append(hbtn("Skip","next","alt"),hbtn("End game","end","alt"));
+  else bar.append(hbtn("Skip","next","alt"),holdBtn("Hold to end game",()=>hsend({type:"end"})));
   app.append(bar);
 }
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
@@ -106,7 +111,7 @@ function draw0(){
   app.replaceChildren(el("div","Room "+code+(me?"  |  "+me.name:""),"small"));
   if(g.deadline)app.append(timerEl());
   ta.maxLength=view.settings.maxChars;
-  if(view.status==="lobby"){app.append(el("h2","Write your secret"));secretBox();return}
+  if(view.status==="lobby"){if(HT&&hview==="setup")return;app.append(el("h2","Write your secret"));secretBox();return}
   if(g.phase==="final"){
     const rank=g.scores.findIndex(p=>p.id===view.you)+1;
     app.append(el("h2",rank===1?"You won!":"You came #"+rank),el("p",myScore+" points"),podium(g.scores),board(g.scores));return;
@@ -149,7 +154,7 @@ function draw0(){
 }
 // Any player can show the TV view on their own device (for example to cast or mirror it to a TV).
 if(HT){
-  const sp=el("button","Spectator only","alt");
+  const sp=el("button","Switch to spectator","alt");
   sp.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
   sp.onclick=()=>{if(view&&view.status==="lobby")api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
   document.body.append(sp);

@@ -76,6 +76,9 @@ main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction
 .mini{display:inline-block!important;width:auto!important;padding:6px 14px!important;margin:8px 0 0!important}
 .hbar{display:flex;gap:10px;margin-top:18px}.hbar button{margin:0}
 .stage a.btn{display:inline-block;width:auto;margin:0;padding:.45em 1.1em;font-size:.9em}
+button.hold{background:#4b4666!important;color:#c9c4dc!important;font-size:.8rem;font-weight:700;padding:8px 14px;width:auto;display:inline-block;position:relative;overflow:hidden;margin:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button.hold::after{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:#ff4f8b99}
+button.hold.holding::after{width:100%;transition:width var(--ms) linear}
 </style>
 <script>
 const $=s=>document.querySelector(s);
@@ -116,6 +119,20 @@ function tickTimers(){
   });
 }
 setInterval(tickTimers,200);
+// A deliberately hard-to-press button: it only fires after being held down for about a second.
+function holdBtn(label,done,ms){
+  ms=ms||1200;
+  const b=el("button",label,"hold");let t=null;
+  b.setAttribute("aria-label","Press and hold: "+label);
+  const start=()=>{if(t)return;b.classList.add("holding");b.style.setProperty("--ms",ms+"ms");t=setTimeout(()=>{t=null;b.classList.remove("holding");done()},ms)};
+  const stop=()=>{clearTimeout(t);t=null;b.classList.remove("holding")};
+  b.onpointerdown=e=>{e.preventDefault();start()};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=stop;
+  b.oncontextmenu=e=>e.preventDefault();
+  b.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();start()}};
+  b.onkeyup=stop;
+  return b;
+}
 // Draws a QR code (needs the qrcode-generator library); returns false if it did not load.
 function drawQR(canvas,text){
   if(typeof qrcode!=="function")return false;

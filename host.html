@@ -57,7 +57,7 @@ function lobby(){
   right.append(chips,bot,card,b,playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   wrap.append(left,right);app.append(wrap);
 }
-function playLink(){const a=el("a","Play instead","btn alt ctl");a.href="/j/"+code;return a}
+function playLink(){const a=el("a","Switch to player","btn alt ctl");a.href="/j/"+code;return a}
 function stmt(x,rev){
   const c=el("div","","card");
   c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
@@ -93,7 +93,7 @@ function play(){
   }
   const bar=el("div","","ctlbar");
   if(fin)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
-  else bar.append(btn("Skip","next","alt"),btn("End game","end","alt"));
+  else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
   bar.append(playLink());
   app.append(top,body,bar);
 }
