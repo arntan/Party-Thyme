@@ -1,8 +1,9 @@
 <style>
 :root{--bg:#2a1a4a;--ink:#fff7e8;--y:#ffd23f;--t:#1fc8b4;--p:#ff4f8b;--b:#4d7cff}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 18px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
-main{width:100%;max-width:640px;padding:28px 20px;text-align:center}
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font:600 18px/1.4 "Avenir Next","Trebuchet MS",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:640px;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center}
 main.wide{max-width:1000px}
 h1{font-size:2.6rem;font-weight:900;letter-spacing:-.03em;margin:0 0 20px;color:var(--y)}
 h2{font-size:1.7rem;font-weight:900;margin:.4em 0}
@@ -20,6 +21,18 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .chips b{cursor:pointer;margin-left:8px}
 .err{color:#ffb4b4;min-height:1.4em}
 .card{background:#ffffff14;border-radius:16px;padding:18px;margin:0 0 14px;text-align:left}
+.set{display:flex;align-items:center;gap:12px;padding:6px 0}
+.set span{flex:1}
+.set button{width:56px;margin:0;padding:10px}
+.set b{min-width:3.5ch;text-align:center}
+textarea{display:block;width:100%;font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;margin:0 0 12px;background:#fff7e8;color:#2a1a4a;resize:none}
+.board{list-style:none;padding:0;margin:14px auto;max-width:520px;text-align:left}
+.board li{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:2px solid #ffffff22}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:20px 0}
+.pod{flex:1;max-width:200px}
+.pod .medal{font-size:3rem}
+.pod .block{margin-top:8px;border-radius:12px 12px 0 0;background:var(--y)}
+.pod.h0 .block{height:140px}.pod.h1 .block{height:100px;background:#cfd8e3}.pod.h2 .block{height:70px;background:#d9996b}
 canvas{width:260px;max-width:70vw;height:auto;image-rendering:pixelated;border-radius:12px}
 </style>
 <script>
@@ -37,6 +50,15 @@ function connect(code,hello,onMsg){
     ws.onclose=()=>{if(!dead)setTimeout(open,1500)};
   }
   open();return api;
+}
+function board(sc){const o=el("ol","","board");sc.forEach(p=>{const li=el("li");li.append(el("span",p.name),el("b",p.score));o.append(li)});return o}
+function podium(sc){
+  const row=el("div","","podium");
+  [[1,"\u{1F948}"],[0,"\u{1F3C6}"],[2,"\u{1F949}"]].forEach(([i,m])=>{
+    const p=sc[i];if(!p)return;
+    const c=el("div","","pod h"+i);c.append(el("div",m,"medal"),el("b",p.name),el("div",p.score+" pts"),el("div","","block"));row.append(c);
+  });
+  return row;
 }
 // Draws a QR code (needs the qrcode-generator library); returns false if it did not load.
 function drawQR(canvas,text){

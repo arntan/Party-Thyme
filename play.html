@@ -11,12 +11,20 @@
 <script>
 const code=location.pathname.split("/")[2].toUpperCase();
 const app=$("#app");
-let nick="",view=null;
+let nick="",view=null,key="",sel=null,tm=null,mode="secret";
+const ta=el("textarea");ta.rows=4;ta.setAttribute("aria-label","Your text");
+ta.oninput=()=>{if(mode!=="secret")return;clearTimeout(tm);tm=setTimeout(flush,400)};
+ta.onblur=flush;
+function flush(){clearTimeout(tm);if(mode==="secret"&&view)api.send({type:"secret",text:ta.value})}
 const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-player-"+code)||"",nickname:nick}),m=>{
   if(m.type==="need_name")nameForm("");
   else if(m.type==="joined")store.set("pt-player-"+code,m.token);
-  else if(m.type==="view"){view=m;draw()}
-  else if(m.type==="error"){if(m.fatal)stop(m.msg);else nameForm(m.msg)}
+  else if(m.type==="view"){
+    const k=m.status+m.g.phase+m.g.ri,same=k===key;key=k;view=m;
+    if(same&&document.activeElement===ta)return;
+    draw();
+  }
+  else if(m.type==="error"){if(m.fatal)stop(m.msg);else if(view)app.prepend(el("div",m.msg,"err"));else nameForm(m.msg)}
   else if(m.type==="ended")stop("This room has ended.");
 });
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
@@ -27,13 +35,76 @@ function nameForm(msg){
   i.onkeydown=e=>{if(e.key==="Enter")b.click()};
   app.replaceChildren(el("div","Room "+code,"small"),el("h2","Pick a nickname"),i,b,el("div",msg,"err"));
 }
+const nameOf=id=>(view.players.find(p=>p.id===id)||{}).name||"?";
+const send=(o)=>api.send(o);
+function drag(chip,id){
+  chip.onpointerdown=e=>{
+    const x0=e.clientX,y0=e.clientY;let ghost=null;
+    chip.setPointerCapture(e.pointerId);
+    chip.onpointermove=ev=>{
+      if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){ghost=chip.cloneNode(true);ghost.style.cssText="position:fixed;pointer-events:none;opacity:.85;z-index:9";document.body.append(ghost)}
+      if(ghost){ghost.style.left=ev.clientX-30+"px";ghost.style.top=ev.clientY-20+"px"}
+    };
+    chip.onpointerup=ev=>{
+      chip.onpointermove=chip.onpointerup=null;
+      if(ghost){ghost.remove();const t=document.elementFromPoint(ev.clientX,ev.clientY),c=t&&t.closest("[data-sid]");if(c)send({type:"match",sid:c.dataset.sid,who:id})}
+      else{sel=sel===id?null:id;draw()}
+    };
+  };
+}
+function secretBox(){
+  mode="secret";ta.value=view.g.secret;ta.placeholder="Write a true secret about yourself...";
+  app.append(ta,el("div","Saved automatically. Only you can see this until your round.","small"));
+}
 function draw(){
-  const me=view.players.find(p=>p.id===view.you);
+  const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
+  const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
   app.replaceChildren(el("div","Room "+code+(me?"  |  "+me.name:""),"small"));
-  if(view.status==="lobby"){
-    app.append(el("h2","You're in!"),el("p","Waiting for the host to start."),el("p",view.players.length+" player"+(view.players.length===1?"":"s")+" so far","small"));
+  ta.maxLength=view.settings.maxChars;
+  if(view.status==="lobby"){app.append(el("h2","Write your secret"));secretBox();return}
+  if(g.phase==="final"){
+    const rank=g.scores.findIndex(p=>p.id===view.you)+1;
+    app.append(el("h2",rank===1?"You won!":"You came #"+rank),el("p",myScore+" points"),podium(g.scores),board(g.scores));return;
+  }
+  if(g.phase==="intro"){
+    if(subj){app.append(el("h2","You're up!"),el("p","Check your secret. Everyone is about to write fakes about you."));secretBox()}
+    else app.append(el("h2",sn+" is up!"),el("p","Get ready to write a fake secret about them."));
+  }else if(g.phase==="fakes"){
+    if(subj){app.append(el("h2","Others are writing fakes"),el("p","You can still edit your secret."));secretBox()}
+    else if(g.mine)app.append(el("h2","Submitted!"),el("p",g.mine),el("p","Waiting for the others.","small"));
+    else{
+      mode="fake";ta.placeholder="A believable fake secret about "+sn;
+      if(ta.dataset.k!==key){ta.value="";ta.dataset.k=key}
+      const b=el("button","Submit");b.onclick=()=>send({type:"fake",text:ta.value});
+      app.append(el("h2","Write a fake secret about "+sn),el("p","Make it sound true. Others will vote on it.","small"),ta,b);
+    }
+  }else if(g.phase==="truth"){
+    if(subj)app.append(el("h2","Everyone is guessing"),el("p","Stay poker-faced."));
+    else if(g.voted)app.append(el("h2","Locked in"),el("p","Waiting for the others."));
+    else{
+      app.append(el("h2","Which is "+sn+"'s real secret?"));
+      g.st.forEach(x=>{const b=el("button",x.mine?"(yours) "+x.text:x.text,"alt");b.disabled=x.mine;b.onclick=()=>send({type:"vote",sid:x.id});app.append(b)});
+    }
+  }else if(g.phase==="match"){
+    if(g.locked){app.append(el("h2","Locked in"),el("p","Waiting for the others."));return}
+    if(!g.st.length){app.append(el("h2","Nothing to match"),el("p","Waiting for the others."));return}
+    app.append(el("h2","Who wrote each fake?"),el("p","Drag a name onto a statement, or tap a name then tap a statement.","small"));
+    const used=new Set(Object.values(g.assign));
+    g.st.forEach(x=>{
+      const c=el("div","","card"),w=g.assign[x.id];c.dataset.sid=x.id;
+      c.append(el("b",x.text),el("div",w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here","small"));
+      c.onclick=()=>{if(sel){send({type:"match",sid:x.id,who:sel});sel=null}else if(w)send({type:"match",sid:x.id,who:null})};
+      app.append(c);
+    });
+    const tray=el("div","","chips");
+    g.cands.filter(p=>!used.has(p.id)).forEach(p=>{const s=el("span",p.name);s.style.cssText="touch-action:none;cursor:grab"+(sel===p.id?";outline:3px solid var(--y)":"");drag(s,p.id);tray.append(s)});
+    const b=el("button","Lock in answers");b.onclick=()=>send({type:"lock"});
+    app.append(tray,b);
   }else{
-    app.append(el("h2","The game has started"),el("p","Gameplay for "+view.game.name+" is the next build."));
+    const real=g.st.find(x=>x.truth);
+    app.append(el("h2",g.skipped?"Round skipped":(g.mine?"+"+g.mine+" points":"No points this round")));
+    if(real)app.append(el("div","The real secret was","small"),el("p",real.text));
+    app.append(el("p","Your score: "+myScore),el("div","Waiting for the host to continue.","small"));
   }
 }
 </script>

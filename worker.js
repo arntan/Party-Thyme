@@ -4,6 +4,7 @@ import gamesPage from "./games.html";
 import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
+import * as truths from "./truths.js";
 
 // Game registry: add a new game here. The platform only needs this metadata.
 const GAMES = [
@@ -12,15 +13,21 @@ const GAMES = [
     version: "0.1.0",
     name: "Inconvenient Truths",
     blurb: "Spot the real secret among the fakes, then work out who wrote each one.",
-    minPlayers: 4,
+    settings: [
+      { key: "fakeSecs", label: "Fake secret time (seconds)", def: 30, min: 5, max: 300, step: 5 },
+      { key: "truthSecs", label: "Truth guessing time (seconds)", def: 15, min: 5, max: 300, step: 5 },
+      { key: "matchSecs", label: "Author matching time (seconds)", def: 30, min: 5, max: 300, step: 5 },
+      { key: "maxChars", label: "Secret length limit (characters)", def: 120, min: 20, max: 300, step: 10 },
+    ],
   },
 ];
+const defaults = (g) => Object.fromEntries(g.settings.map((d) => [d.key, d.def]));
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
 const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
 
 const html = (page) =>
-  new Response(page.replace("<!--COMMON-->", common), {
+  new Response(page.replace("<!--COMMON-->", common).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 const json = (o, status = 200) =>
@@ -66,16 +73,31 @@ export class Room extends DurableObject {
     this.sockets = new Map(); // socket -> { role, id }
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get("room")) || null;
+      if (this.s && !this.s.g) this.s.g = truths.create();
     });
   }
 
   async save() {
     this.s.last = Date.now();
     await this.ctx.storage.put("room", this.s);
-    await this.ctx.storage.setAlarm(this.s.last + EXPIRY);
+    await this.ctx.storage.setAlarm(this.nextAlarm());
+  }
+
+  nextAlarm() {
+    const t = [this.s.last + EXPIRY];
+    if (this.s.g.deadline) t.push(this.s.g.deadline);
+    return Math.min(...t);
   }
 
   async alarm() {
+    const s = this.s, now = Date.now();
+    if (!s) return;
+    if (s.g.deadline && now >= s.g.deadline) {
+      truths.advance(s.g, s.players, now); // a phase timer ran out
+      await this.save();
+      return this.broadcast();
+    }
+    if (now - s.last < EXPIRY) return this.ctx.storage.setAlarm(this.nextAlarm());
     for (const ws of this.sockets.keys()) {
       this.send(ws, { type: "ended" });
       try { ws.close(1000, "expired"); } catch {}
@@ -90,7 +112,7 @@ export class Room extends DurableObject {
     if (path === "/init") {
       if (this.s) return new Response("exists", { status: 409 });
       const { code, gameId, hostToken } = await req.json();
-      this.s = { code, gameId, host: await sha(hostToken), status: "lobby", players: [] };
+      this.s = { code, gameId, host: await sha(hostToken), status: "lobby", players: [], settings: defaults(GAMES.find((g) => g.id === gameId)), g: truths.create() };
       await this.save();
       return new Response("ok");
     }
@@ -126,7 +148,10 @@ export class Room extends DurableObject {
       you: me.id || null,
       code: s.code,
       status: s.status,
-      game: { id: game.id, name: game.name, minPlayers: game.minPlayers },
+      game: { id: game.id, name: game.name, settings: game.settings },
+      settings: s.settings || defaults(game),
+      now: Date.now(),
+      g: truths.view(s.g, s.players, me),
       players: s.players.map((p) => ({ id: p.id, name: p.name, online: online.has(p.id) })),
     };
   }
@@ -138,15 +163,22 @@ export class Room extends DurableObject {
     if (!this.s) return this.send(ws, { type: "ended" });
     if (m.type === "hello") return this.hello(ws, m);
     const me = this.sockets.get(ws);
-    if (!me || me.role !== "host") return; // only the host can send controls
-    const s = this.s;
-    if (m.type === "start" && s.status === "lobby") {
+    if (!me) return;
+    const s = this.s, host = me.role === "host", now = Date.now();
+    let err;
+    if (host && m.type === "start" && s.status === "lobby") {
+      err = truths.begin(s.g, s.players, s.settings || defaults(GAMES[0]), now);
+      if (!err) s.status = "playing";
+    } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = GAMES.find((g) => g.id === s.gameId);
-      if (s.players.length < game.minPlayers) return this.send(ws, { type: "error", msg: "Not enough players yet" });
-      s.status = "playing";
-    } else if (m.type === "lobby" && s.status !== "lobby") {
+      const def = game.settings.find((d) => d.key === m.key);
+      const val = Math.round(Number(m.value));
+      if (!def || !Number.isFinite(val)) return;
+      s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
+    } else if (host && m.type === "lobby" && s.status !== "lobby") {
       s.status = "lobby";
-    } else if (m.type === "kick" && s.status === "lobby") {
+      truths.reset(s.g);
+    } else if (host && m.type === "kick" && s.status === "lobby") {
       s.players = s.players.filter((p) => p.id !== m.id);
       for (const [sock, x] of this.sockets) {
         if (x.role === "player" && x.id === m.id) {
@@ -154,7 +186,11 @@ export class Room extends DurableObject {
           this.sockets.delete(sock);
         }
       }
-    } else return;
+    } else {
+      // Game messages. Only one game exists so far; later this will pick the game by s.gameId.
+      err = truths.handle(s.g, s.players, s.settings || defaults(GAMES[0]), me, m, now);
+    }
+    if (typeof err === "string") this.send(ws, { type: "error", msg: err });
     await this.save();
     this.broadcast();
   }
