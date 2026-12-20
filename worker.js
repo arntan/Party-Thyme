@@ -39,10 +39,12 @@ async function serveMusic(req, env, name) {
   const origin = new URL(req.url).origin;
   const EXTS = ["mp3", "m4a", "MP3", "M4A", "wav", "ogg"];
   const MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg" };
-  const find = async (n) => {
-    for (const ext of EXTS) {
-      const r = await env.ASSETS.fetch(new Request(origin + "/" + n + "." + ext));
-      if (r.ok) return { ext, buf: await r.arrayBuffer() };
+  const find = async (n) => { // file names are case-sensitive, so also try "Lobby" and "LOBBY"
+    for (const base of [n, n[0].toUpperCase() + n.slice(1), n.toUpperCase()]) {
+      for (const ext of EXTS) {
+        const r = await env.ASSETS.fetch(new Request(origin + "/" + base + "." + ext));
+        if (r.ok) return { ext, buf: await r.arrayBuffer() };
+      }
     }
     return null;
   };
