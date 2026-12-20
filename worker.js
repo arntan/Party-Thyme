@@ -36,18 +36,32 @@ const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
 const TRACKS = ["lobby", "play", "reveal", "final"];
 async function serveMusic(req, env, name) {
   const none = () => new Response("Not found", { status: 404 });
-  const dest = req.headers.get("sec-fetch-dest");
   const origin = new URL(req.url).origin;
-  const fromGame = dest ? dest === "audio" : (req.headers.get("referer") || "").startsWith(origin + "/");
-  if (!env.ASSETS || !TRACKS.includes(name) || !fromGame) return none();
-  let file = null, ext = "";
-  for (ext of ["mp3", "m4a"]) {
-    const r = await env.ASSETS.fetch(new Request(origin + "/" + name + "." + ext));
-    if (r.ok) { file = await r.arrayBuffer(); break; }
+  const EXTS = ["mp3", "m4a", "MP3", "M4A", "wav", "ogg"];
+  const MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg" };
+  const find = async (n) => {
+    for (const ext of EXTS) {
+      const r = await env.ASSETS.fetch(new Request(origin + "/" + n + "." + ext));
+      if (r.ok) return { ext, buf: await r.arrayBuffer() };
+    }
+    return null;
+  };
+  if (name === "check") { // a harmless status page: which tracks were found (open yoursite/m/check)
+    const out = { musicFolderConnected: !!env.ASSETS };
+    if (env.ASSETS) for (const t of TRACKS) { const f = await find(t); out[t] = f ? f.ext + ", " + (f.buf.byteLength / 1048576).toFixed(1) + " MB" : "MISSING"; }
+    return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json" } });
   }
-  if (!file) return none();
-  const size = file.byteLength;
-  const h = { "content-type": ext === "m4a" ? "audio/mp4" : "audio/mpeg", "accept-ranges": "bytes", "cache-control": "private, max-age=3600" };
+  // Only the game's own audio player may fetch tracks; typing the address into a browser or a plain download tool gets a 404.
+  const dest = req.headers.get("sec-fetch-dest"), site = req.headers.get("sec-fetch-site");
+  const ref = req.headers.get("referer") || "";
+  const fromGame = dest
+    ? ["audio", "video", "empty"].includes(dest) && (!site || site === "same-origin")
+    : ref.startsWith(origin + "/");
+  if (!env.ASSETS || !TRACKS.includes(name) || !fromGame) return none();
+  const f = await find(name);
+  if (!f) return none();
+  const file = f.buf, size = file.byteLength;
+  const h = { "content-type": MIME[f.ext.toLowerCase()], "accept-ranges": "bytes", "cache-control": "private, max-age=3600" };
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || ""); // Safari needs byte ranges to play audio
   if (!m) return new Response(file, { headers: { ...h, "content-length": String(size) } });
   const start = m[1] === "" ? Math.max(0, size - Number(m[2])) : Number(m[1]);
@@ -76,7 +90,7 @@ export default {
     let m;
     if (p === "/") return html(indexPage);
     if (p === "/games") return html(gamesPage);
-    if ((m = p.match(/^\/m\/(lobby|play|reveal|final)$/))) return serveMusic(req, env, m[1]);
+    if ((m = p.match(/^\/m\/(lobby|play|reveal|final|check)$/))) return serveMusic(req, env, m[1]);
     if (p === "/api/games") return json(GAMES);
     if (p === "/api/rooms" && req.method === "POST") {
       const { gameId } = await req.json().catch(() => ({}));

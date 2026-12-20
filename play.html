@@ -108,7 +108,7 @@ function draw(){draw0();hostExtras();tickTimers()}
 function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
-  app.replaceChildren(el("div","Room "+code+(me?"  |  "+me.name:""),"small"));
+  app.replaceChildren(header(me));
   if(g.deadline)app.append(timerEl());
   ta.maxLength=view.settings.maxChars;
   if(view.status==="lobby"){if(HT&&hview==="setup")return;app.append(el("h2","Write your secret"));secretBox();return}
@@ -152,24 +152,28 @@ function draw0(){
     app.append(el("p","Your score: "+myScore),board(g.scores),el("div","Next round starts automatically.","small"));
   }
 }
-// Any player can show the TV view on their own device (for example to cast or mirror it to a TV).
-if(HT){
-  const sp=el("button","Switch to spectator","alt");
-  sp.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
-  sp.onclick=()=>{if(view&&view.status==="lobby")api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
-  document.body.append(sp);
-}else if(window.top===window){
-  const tv=el("button","TV view","alt");
-  tv.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))";
-  document.body.append(tv);let fr=null;
-  tv.onclick=()=>{
-    if(!fr){
-      fr=document.createElement("iframe");fr.src="/tv/"+code;fr.title="TV view";
-      fr.style.cssText="position:fixed;z-index:5;left:0;right:0;bottom:0;top:calc(50px + env(safe-area-inset-top,0px));width:100%;border:0;background:#2a1a4a;display:none";
-      document.body.append(fr);
-    }
-    const on=fr.style.display!=="none";fr.style.display=on?"none":"block";app.style.display=on?"":"none";tv.textContent=on?"TV view":"Back";
-  };
+// Header row (room, name, and one small button): hosts can switch to spectating; other players can show the TV view.
+let fr=null,back=null;
+function header(me){
+  const row=el("div","","hrow");row.append(el("span","Room "+code+(me?"  |  "+me.name:""),"small"));
+  let b=null;
+  if(HT){
+    b=el("button","Switch to spectator","alt hb");
+    b.onclick=()=>{if(view&&view.status==="lobby")api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
+  }else if(window.top===window){b=el("button","TV view","alt hb");b.onclick=showTV}
+  if(b)row.append(b);
+  return row;
+}
+function showTV(){
+  if(!fr){
+    fr=document.createElement("iframe");fr.src="/tv/"+code;fr.title="TV view";
+    fr.style.cssText="position:fixed;z-index:5;left:0;right:0;bottom:0;top:calc(52px + env(safe-area-inset-top,0px));width:100%;border:0;background:#2a1a4a;display:none";
+    back=el("button","Back to my screen","alt hb");
+    back.style.cssText="position:fixed;z-index:6;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:none";
+    back.onclick=()=>{fr.style.display="none";back.style.display="none";app.style.display=""};
+    document.body.append(fr,back);
+  }
+  fr.style.display="block";back.style.display="block";app.style.display="none";
 }
 </script>
 </body>

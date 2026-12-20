@@ -16,6 +16,7 @@ if(TV)document.body.classList.add("tv");
 const app=$("#app");
 // Music: off until this device turns it on (browsers need a tap before they allow sound).
 const MUS={on:false,vol:.6},A=new Audio();A.preload="auto";
+A.onerror=()=>{cur=null;MUS.on=false;mb.textContent="Music: file error "+(A.error?A.error.code:"?")};
 let cur=null,fadeId=0;
 const trackFor=p=>({intro:"play",fakes:"play",guess:"play",reveal:"reveal",final:"final"}[p]||"lobby");
 function fade(to,ms,end){clearInterval(fadeId);const from=A.volume;let i=0;fadeId=setInterval(()=>{i++;try{A.volume=from+(to-from)*i/8}catch(e){}if(i>=8){clearInterval(fadeId);if(end)end()}},ms/8)}
@@ -27,14 +28,13 @@ function music(){
   const go=()=>{
     if(cur!==t)return;
     A.src="/m/"+t;A.loop=t!=="reveal";try{A.volume=0}catch(e){}
-    A.play().then(()=>fade(MUS.vol,500)).catch(()=>{cur=null;MUS.on=false;mb.textContent="Music: off"});
+    A.play().then(()=>fade(MUS.vol,500)).catch(e=>{cur=null;MUS.on=false;mb.textContent="Music: "+((e&&e.name)||"blocked")});
   };
   if(A.paused)go();else fade(0,350,go);
 }
 const mb=el("button","Music: off","alt keep");
-mb.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;bottom:max(8px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right))";
+mb.style.cssText="width:auto;margin:0;padding:8px 14px;font-size:.85rem";
 mb.onclick=()=>{MUS.on=!MUS.on;mb.textContent=MUS.on?"Music: on":"Music: off";music()};
-document.body.append(mb);
 let v=null;
 const api=connect(code,()=>({type:"hello",role:TV?"tv":"host",token:store.get("pt-host-"+code)||""}),m=>{
   if(m.type==="view"){v=m;setTM(m);draw()}
@@ -76,7 +76,7 @@ function lobby(){
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
   right.append(chips,bot,card,b,playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
-  wrap.append(left,right);app.append(wrap);
+  right.append(mb);wrap.append(left,right);app.append(wrap);
 }
 function playLink(){const a=el("a","Switch to player","btn alt ctl");a.href="/j/"+code;return a}
 function stmt(x,rev){
@@ -116,7 +116,7 @@ function play(){
   if(fin)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
   else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
   bar.append(playLink());
-  app.append(top,body,bar);
+  const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
 }
 </script>
 </body>
