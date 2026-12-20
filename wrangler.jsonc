@@ -1,10 +1,12 @@
 {
-  // IMPORTANT: "name" must match the project name shown in your Cloudflare dashboard
-  "name": "party-game",
+  // "name" must match your Cloudflare project name
+  "name": "party-thyme",
   "main": "worker.js",
   "compatibility_date": "2025-09-01",
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // The "music" folder holds your 4 tracks. It is served only through the game's own gate.
+  "assets": { "directory": "./music", "binding": "ASSETS", "run_worker_first": true }
 }

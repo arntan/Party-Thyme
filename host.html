@@ -14,6 +14,27 @@ const code=location.pathname.split("/")[2].toUpperCase();
 const TV=location.pathname.startsWith("/tv/"); // TV view: read-only big screen, open to anyone in the room
 if(TV)document.body.classList.add("tv");
 const app=$("#app");
+// Music: off until this device turns it on (browsers need a tap before they allow sound).
+const MUS={on:false,vol:.6},A=new Audio();A.preload="auto";
+let cur=null,fadeId=0;
+const trackFor=p=>({intro:"play",fakes:"play",guess:"play",reveal:"reveal",final:"final"}[p]||"lobby");
+function fade(to,ms,end){clearInterval(fadeId);const from=A.volume;let i=0;fadeId=setInterval(()=>{i++;try{A.volume=from+(to-from)*i/8}catch(e){}if(i>=8){clearInterval(fadeId);if(end)end()}},ms/8)}
+function music(){
+  if(!MUS.on){if(cur){cur=null;fade(0,300,()=>A.pause())}return}
+  if(!v)return;
+  const t=trackFor(v.g.phase);if(t===cur)return;
+  cur=t;
+  const go=()=>{
+    if(cur!==t)return;
+    A.src="/m/"+t;A.loop=t!=="reveal";try{A.volume=0}catch(e){}
+    A.play().then(()=>fade(MUS.vol,500)).catch(()=>{cur=null;MUS.on=false;mb.textContent="Music: off"});
+  };
+  if(A.paused)go();else fade(0,350,go);
+}
+const mb=el("button","Music: off","alt keep");
+mb.style.cssText="position:fixed;z-index:6;width:auto;margin:0;padding:8px 14px;font-size:.85rem;bottom:max(8px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right))";
+mb.onclick=()=>{MUS.on=!MUS.on;mb.textContent=MUS.on?"Music: on":"Music: off";music()};
+document.body.append(mb);
 let v=null;
 const api=connect(code,()=>({type:"hello",role:TV?"tv":"host",token:store.get("pt-host-"+code)||""}),m=>{
   if(m.type==="view"){v=m;setTM(m);draw()}
@@ -25,7 +46,7 @@ function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.repl
 function draw(){
   app.replaceChildren();
   if(v.status==="lobby")lobby();else play();
-  tickTimers();
+  tickTimers();music();
 }
 function lobby(){
   app.className="wide";

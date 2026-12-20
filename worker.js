@@ -31,6 +31,34 @@ const defaults = (g) => Object.fromEntries(g.settings.map((d) => [d.key, d.def])
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
 const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
 
+// Music: the four track files live in the "music" folder, which is only reachable through this gate.
+// Only the game's own audio player may fetch them; opening the address directly in a browser gets a 404.
+const TRACKS = ["lobby", "play", "reveal", "final"];
+async function serveMusic(req, env, name) {
+  const none = () => new Response("Not found", { status: 404 });
+  const dest = req.headers.get("sec-fetch-dest");
+  const origin = new URL(req.url).origin;
+  const fromGame = dest ? dest === "audio" : (req.headers.get("referer") || "").startsWith(origin + "/");
+  if (!env.ASSETS || !TRACKS.includes(name) || !fromGame) return none();
+  let file = null, ext = "";
+  for (ext of ["mp3", "m4a"]) {
+    const r = await env.ASSETS.fetch(new Request(origin + "/" + name + "." + ext));
+    if (r.ok) { file = await r.arrayBuffer(); break; }
+  }
+  if (!file) return none();
+  const size = file.byteLength;
+  const h = { "content-type": ext === "m4a" ? "audio/mp4" : "audio/mpeg", "accept-ranges": "bytes", "cache-control": "private, max-age=3600" };
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || ""); // Safari needs byte ranges to play audio
+  if (!m) return new Response(file, { headers: { ...h, "content-length": String(size) } });
+  const start = m[1] === "" ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+  const end = m[1] === "" || m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (start > end || start >= size) return new Response(null, { status: 416, headers: { "content-range": "bytes */" + size } });
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: { ...h, "content-range": "bytes " + start + "-" + end + "/" + size, "content-length": String(end - start + 1) },
+  });
+}
+
 const html = (page) =>
   new Response(page.replace("<!--COMMON-->", common).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -48,6 +76,7 @@ export default {
     let m;
     if (p === "/") return html(indexPage);
     if (p === "/games") return html(gamesPage);
+    if ((m = p.match(/^\/m\/(lobby|play|reveal|final)$/))) return serveMusic(req, env, m[1]);
     if (p === "/api/games") return json(GAMES);
     if (p === "/api/rooms" && req.method === "POST") {
       const { gameId } = await req.json().catch(() => ({}));
