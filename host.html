@@ -52,16 +52,22 @@ function campaignSetup(){
   const card=el("div","","card ctl");
   card.append(el("b","Optional campaign"),el("div","Turn this game into the first game of a campaign.","small"));
   const length=el("select");
-  [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"]].forEach(([value,label])=>{
+  [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"],["custom","Custom length"]].forEach(([value,label])=>{
     const option=el("option",label);option.value=value;length.append(option);
   });
+  const customLength=el("input");customLength.type="number";customLength.min="1";customLength.max="50";customLength.step="1";customLength.placeholder="Number of games (1–50)";customLength.value="5";customLength.style.display="none";
+  length.onchange=()=>{customLength.style.display=length.value==="custom"?"block":"none"};
   const repeatLabel=el("label");
   const repeat=el("input");repeat.type="checkbox";repeat.checked=true;
   repeatLabel.append(repeat,document.createTextNode(" Allow games to repeat"));
   const start=el("button","Start as campaign","alt");
   start.disabled=!v.players.length;
-  start.onclick=()=>api.send({type:"campaignStart",length:Number(length.value),allowRepeats:repeat.checked,preferVariety:true});
-  card.append(length,repeatLabel,start);
+  start.onclick=()=>{
+    const selected=length.value==="custom"?Number(customLength.value):Number(length.value);
+    if(!Number.isInteger(selected)||selected<1||selected>50){customLength.focus();return}
+    api.send({type:"campaignStart",length:selected,allowRepeats:repeat.checked,preferVariety:true});
+  };
+  card.append(length,customLength,repeatLabel,start);
   return card;
 }
 function lobby(){
