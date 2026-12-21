@@ -75,8 +75,20 @@ function lobby(){
   });
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  right.append(chips,bot,card,b,playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  right.append(chips,bot,card,b);\n  if(!v.campaign)right.append(campaignSetup);\n  if(v.campaign)right.append(campaignPanel());\n  right.append(playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   right.append(mb);wrap.append(left,right);app.append(wrap);
+}
+function campaignPanel(){
+  const c=v.campaign,card=el("div","","card ctl");
+  card.append(el("b","Campaign standings"),el("div","Game "+Math.min(c.currentGame+1,c.length)+" of "+c.length,"small"));
+  (c.standings||[]).forEach(p=>card.append(el("div",p.rank+". "+p.name+" — "+p.points+" points ("+p.gamesPlayed+" played)","small")));
+  if(c.status==="active"&&v.g.phase==="final"){
+    const next=el("button",c.nextGame?"Next game":"Finish campaign");
+    next.onclick=()=>api.send({type:"nextGame"});
+    card.append(next,holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));
+  }
+  if(c.status==="completed"||c.status==="ended")card.append(el("b",c.status==="completed"?"Campaign complete":"Campaign ended"));
+  return card;
 }
 function playLink(){const a=el("a","Switch to player","btn alt ctl");a.href="/j/"+code;return a}
 function stmt(x,rev){
@@ -113,7 +125,7 @@ function play(){
     body.append(stm,side);
   }
   const bar=el("div","","ctlbar");
-  if(fin)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
+  if(fin){if(v.campaign)bar.append(btn(v.campaign.nextGame?"Next game":"Campaign standings","nextGame"));else bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));}
   else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
   bar.append(playLink());
   const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
