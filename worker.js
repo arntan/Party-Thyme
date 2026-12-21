@@ -297,10 +297,12 @@ export class Room extends DurableObject {
     const game = gameFor(s.gameId);
     const results = game.getResults(s.g, s.players);
     if (!results) return;
+    const eligible = new Set(s.currentGameParticipantIds || s.players.filter(p => !p.bot).map(p => p.id));
+    results.placements = results.placements.filter(row => eligible.has(row.playerId));
     recordCompletedGame(s.campaign, {
       gameId: game.manifest.id, gameName: game.manifest.name,
       results, config: s.settings,
-      participants: s.players.filter(p => !p.bot),
+      participants: s.players.filter(p => eligible.has(p.id)),
       completedAt: Date.now()
     });
     s.campaignGameRecorded = true;
