@@ -2,7 +2,9 @@
 export const manifest = {
   id: "contract-check", version: "1.0.0", contractVersion: 1,
   name: "Contract Check", blurb: "A tiny test game for validating the game plug-in boundary.",
-  minPlayers: 1, maxPlayers: 50, settings: [{ key: "target", label: "Target score", def: 10, min: 1, max: 100, step: 1 }]
+  minPlayers: 1, maxPlayers: 50,
+  ui: { host: { kind: "scoreboard", title: "Contract test game" }, player: { kind: "scoreboard", action: { type: "score", label: "+1 point" } } },
+  settings: [{ key: "target", label: "Target score", def: 10, min: 1, max: 100, step: 1 }]
 };
 export function create() { return { phase: "lobby", scores: {}, deadline: 0, start: 0 }; }
 export function reset(state) { Object.assign(state, create()); }
