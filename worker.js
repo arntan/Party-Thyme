@@ -7,6 +7,7 @@ import common from "./common.html";
 import * as truths from "./games/inconvenient-truths.js";
 import * as contractCheck from "./games/test-game.js";
 import { validateGameModule } from "./games/contract.js";
+import { createCampaign, addParticipant, recordCompletedGame, standings, proposeNextGame, LENGTH_PRESETS } from "./platform/campaign.js";
 
 const GAME_MODULES = new Map([
   [truths.manifest.id, truths],
@@ -202,6 +203,12 @@ export class Room extends DurableObject {
       now: Date.now(),
       g: gameFor(s.gameId).view(s.g, s.players, me),
       players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: !!p.bot || online.has(p.id) })),
+      campaign: s.campaign ? {
+        status: s.campaign.status, length: s.campaign.length,
+        currentGame: s.campaign.currentGame, history: s.campaign.history,
+        standings: standings(s.campaign), preferences: s.campaign.preferences,
+        nextGame: s.campaign.status === "active" ? proposeNextGame(s.campaign, publicGames.map(x => x))?.id || null : null
+      } : null,
     };
   }
 
@@ -215,16 +222,40 @@ export class Room extends DurableObject {
     if (!me) return;
     const s = this.s, host = me.role === "host", now = Date.now();
     let err;
-    if (host && m.type === "start" && s.status === "lobby") {
+    if (host && m.type === "campaignStart" && s.status === "lobby" && !s.campaign) {
+      const length = Number(m.length || LENGTH_PRESETS.standard);
+      if (!Number.isInteger(length) || length < 1 || length > 50) return;
+      s.campaign = createCampaign({ id: rand(8), length, gameIds: [s.gameId], preferences: {
+        preferVariety: m.preferVariety !== false,
+        allowRepeats: m.allowRepeats === true,
+        hostOverride: true,
+        selectionPolicy: "host"
+      } }, s.players, now);
+      s.campaign.status = "active";
+    } else if (host && m.type === "start" && s.status === "lobby") {
       err = gameFor(s.gameId).begin(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), now);
-      if (!err) { s.status = "playing"; this.botDone.clear(); }
+      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; }
     } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = gameFor(s.gameId).manifest;
       const def = game.settings.find((d) => d.key === m.key);
       const val = Math.round(Number(m.value));
       if (!def || !Number.isFinite(val)) return;
       s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
-    } else if (host && m.type === "lobby" && s.status !== "lobby") {
+    } else if (host && m.type === "nextGame" && s.campaign?.status === "active" && s.g.phase === "final") {
+      const next = proposeNextGame(s.campaign, publicGames, { overrideGameId: m.gameId || null });
+      if (!next) {
+        s.campaign.status = "completed";
+      } else {
+        s.gameId = next.id;
+        s.settings = next.settings ? gameFor(next.id).validateConfig(defaults(next)) : gameFor(next.id).validateConfig(defaults(gameFor(next.id).manifest));
+        s.g = gameFor(next.id).create();
+        s.status = "lobby";
+        s.campaignGameRecorded = false;
+        this.botDone.clear();
+      }
+    } else if (host && m.type === "endCampaign" && s.campaign?.status === "active") {
+      s.campaign.status = "ended";
+    } else if (host && m.type === "lobby" && s.status !== "lobby" && !s.campaign) {
       s.status = "lobby";
       this.botDone.clear();
       gameFor(s.gameId).reset(s.g);
@@ -258,6 +289,21 @@ export class Room extends DurableObject {
     this.bots();
   }
 
+
+  recordCampaignGame() {
+    const s = this.s;
+    if (!s?.campaign || s.campaign.status !== "active" || s.campaignGameRecorded || s.g.phase !== "final") return;
+    const game = gameFor(s.gameId);
+    const results = game.getResults(s.g, s.players);
+    if (!results) return;
+    recordCompletedGame(s.campaign, {
+      gameId: game.manifest.id, gameName: game.manifest.name,
+      results, config: s.settings,
+      participants: s.players.filter(p => !p.bot),
+      completedAt: Date.now()
+    });
+    s.campaignGameRecorded = true;
+  }
 
   bots() {
     const s = this.s;
