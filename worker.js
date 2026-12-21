@@ -5,6 +5,7 @@ import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
 import { getGame, listGames } from "./games/registry.js";
+import { LENGTH_PRESETS, createCampaign, standings, proposeNextGame, addParticipant, recordCompletedGame } from "./platform/campaign.js";
 
 const gameFor = getGame;
 const publicGames = listGames();
@@ -196,7 +197,8 @@ export class Room extends DurableObject {
         status: s.campaign.status, length: s.campaign.length,
         currentGame: s.campaign.currentGame, history: s.campaign.history,
         standings: standings(s.campaign), preferences: s.campaign.preferences,
-        nextGame: s.campaign.status === "active" ? proposeNextGame(s.campaign, publicGames.map(x => x))?.id || null : null
+        nextGame: s.campaign.status === "active" ? (s.campaign.proposedGameId || null) : null,
+        gameCatalogue: publicGames.map(({ id, name }) => ({ id, name }))
       } : null,
     };
   }
@@ -231,12 +233,14 @@ export class Room extends DurableObject {
       if (!def || !Number.isFinite(val)) return;
       s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
     } else if (host && m.type === "nextGame" && s.campaign?.status === "active" && gameFor(s.gameId).getResults(s.g, s.players)) {
-      const next = proposeNextGame(s.campaign, publicGames, { overrideGameId: m.gameId || null });
+      const requestedGameId = typeof m.gameId === "string" && m.gameId ? m.gameId : s.campaign.proposedGameId;
+      const next = requestedGameId ? publicGames.find(game => game.id === requestedGameId) || null : null;
       if (!next) {
         s.campaign.status = "completed";
       } else {
         s.gameId = next.id;
-        s.settings = next.settings ? gameFor(next.id).validateConfig(defaults(next)) : gameFor(next.id).validateConfig(defaults(gameFor(next.id).manifest));
+        s.campaign.proposedGameId = null;
+        s.settings = gameFor(next.id).validateConfig(defaults(gameFor(next.id).manifest));
         s.g = gameFor(next.id).create();
         s.status = "lobby";
         s.campaignGameRecorded = false;
@@ -315,6 +319,7 @@ export class Room extends DurableObject {
       completedAt: Date.now()
     });
     s.campaignGameRecorded = true;
+    s.campaign.proposedGameId = proposeNextGame(s.campaign, publicGames)?.id || null;
   }
 
   bots() {
