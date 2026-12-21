@@ -18,6 +18,8 @@ export function begin(state, players, config, now) {
 }
 export function advance(state) { state.phase = "final"; state.deadline = 0; }
 export function handle(state, players, config, me, message) {
+  if (me.role === "host" && message.type === "end" && state.phase !== "final") { advance(state); return; }
+  if (me.role === "host" && message.type === "again" && state.phase === "final") { reset(state); return; }
   if (state.phase !== "playing" || me.role !== "player" || message.type !== "score") return;
   if (!players.some(p => p.id === me.id)) return;
   state.scores[me.id] = Math.min(config.target, (state.scores[me.id] || 0) + 1);
