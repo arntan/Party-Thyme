@@ -177,7 +177,7 @@ function header(me){
   let b=null;
   if(HT){
     b=el("button","Switch to spectator","alt hb");
-    b.onclick=()=>{if(view&&view.status==="lobby")api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
+    b.onclick=()=>{if(view&&(view.status==="lobby"||view.campaign?.status==="active"))api.send({type:"leave"});setTimeout(()=>{location.href="/host/"+code},250)};
   }else if(window.top===window){b=el("button","TV view","alt hb");b.onclick=showTV}
   if(b)row.append(b);
   return row;
