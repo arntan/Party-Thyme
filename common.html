@@ -117,6 +117,10 @@ body:has(#platformBack) #app{padding-top:58px}
 .campaign-dialog-actions button{margin:0;flex:1}
 
 .platform-menu-back{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#F3EBDD;color:#315B3D;text-decoration:none;font-size:32px;font-weight:800;border:1px solid #DED2BE}
+
+/* Host controls is platform navigation, not a game action. Keep its identity beige/green on every game palette. */
+a.host-controls-link{background:#F3EBDD!important;color:#315B3D!important;border:1px solid #DED2BE!important}
+body.platform-shell a.host-controls-link{background:#F3EBDD!important;color:#315B3D!important;border-color:#DED2BE!important}
 </style>
 <script>
 const $=s=>document.querySelector(s);
