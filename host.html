@@ -45,30 +45,30 @@ const btn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>api.send({type:t});re
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function draw(){
   app.replaceChildren();
-  if(v.status==="lobby")lobby();else play();
+  if(!document.getElementById("platformBack")){const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Back to Party Thyme");back.onclick=()=>{if(confirm("Leaving now will end this room and the current game will be lost. Return to Party Thyme?"))location.href="/"};document.body.append(back)}
+  if(v.status==="lobby"){document.body.classList.add("platform-shell");lobby()}else{document.body.classList.remove("platform-shell");play()}
   tickTimers();music();
 }
 function campaignSetup(){
-  const card=el("div","","card ctl");
-  card.append(el("b","Optional campaign"),el("div","Choose how many games to play. Then press Start campaign, followed by Start game. This game counts as Game 1.","small"));
-  const length=el("select");
-  [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"],["custom","Custom length"]].forEach(([value,label])=>{
-    const option=el("option",label);option.value=value;length.append(option);
-  });
-  const customLength=el("input");customLength.type="number";customLength.min="1";customLength.max="50";customLength.step="1";customLength.placeholder="Number of games (1–50)";customLength.value="5";customLength.style.display="none";
-  length.onchange=()=>{customLength.style.display=length.value==="custom"?"block":"none"};
-  const repeatLabel=el("label");
-  const repeat=el("input");repeat.type="checkbox";repeat.checked=true;
-  repeatLabel.append(repeat,document.createTextNode(" Allow games to repeat"));
-  const start=el("button","Start campaign","alt");
-  start.disabled=!v.players.length;
-  start.onclick=()=>{
-    const selected=length.value==="custom"?Number(customLength.value):Number(length.value);
-    if(!Number.isInteger(selected)||selected<1||selected>50){customLength.focus();return}
-    api.send({type:"campaignStart",length:selected,allowRepeats:repeat.checked,preferVariety:true});
+  const trigger=el("button","Campaign settings","alt");
+  trigger.onclick=()=>{
+    const dialog=el("dialog","","campaign-dialog");
+    const panel=el("div","","campaign-dialog-panel");
+    panel.append(el("h2","Campaign settings"),el("p","This game will count as Game 1 of your campaign.","small"));
+    const length=el("select");
+    [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"],["custom","Custom length"]].forEach(([value,label])=>{const option=el("option",label);option.value=value;length.append(option)});
+    const customLength=el("input");customLength.type="number";customLength.min="1";customLength.max="50";customLength.step="1";customLength.placeholder="Number of games (1–50)";customLength.value="5";customLength.style.display="none";
+    length.onchange=()=>{customLength.style.display=length.value==="custom"?"block":"none"};
+    const repeatLabel=el("label"),repeat=el("input");repeat.type="checkbox";repeat.checked=true;repeatLabel.append(repeat,document.createTextNode(" Allow games to repeat"));
+    const actions=el("div","","campaign-dialog-actions");
+    const cancel=el("button","Cancel","alt");cancel.onclick=()=>dialog.close();
+    const start=el("button","Start campaign");start.disabled=!v.players.length;
+    start.onclick=()=>{const selected=length.value==="custom"?Number(customLength.value):Number(length.value);if(!Number.isInteger(selected)||selected<1||selected>50){customLength.focus();return}api.send({type:"campaignStart",length:selected,allowRepeats:repeat.checked,preferVariety:true});dialog.close()};
+    actions.append(cancel,start);panel.append(length,customLength,repeatLabel,actions);dialog.append(panel);
+    dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
+    document.body.append(dialog);dialog.showModal();dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   };
-  card.append(length,customLength,repeatLabel,start);
-  return card;
+  return trigger;
 }
 function lobby(){
   if(v.game.ui?.host?.kind==="scoreboard"){testGameLobby();return}
@@ -101,7 +101,7 @@ function lobby(){
   right.append(chips,bot,card,b);
   if(!v.campaign)right.append(campaignSetup());
   if(v.campaign)right.append(campaignPanel());
-  right.append(playLink(),exitLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  right.append(el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   right.append(mb);wrap.append(left,right);app.append(wrap);
 }
 function testGameLobby(){
@@ -147,7 +147,7 @@ function campaignPanel(){
   return card;
 }
 function playLink(){const a=el("a","Open player screen","btn alt ctl");a.href="/j/"+code;return a}
-function exitLink(){const a=el("a","Back to Party Thyme","btn alt ctl");a.href="/";return a}
+function exitLink(){return null}
 function testGameScreen(){
   app.className="stage";
   const g=v.g,top=el("div","","top"),body=el("div","","body one"),bar=el("div","","ctlbar");
@@ -169,7 +169,7 @@ function testGameScreen(){
     (v.campaign.standings||[]).forEach(p=>standingsCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
     body.append(standingsCard);
   }
-  bar.append(playLink(),exitLink());const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
+  const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
 }
 function stmt(x,rev){
   const c=el("div","","card");
@@ -216,7 +216,7 @@ function play(){
   const bar=el("div","","ctlbar");
   if(fin){if(v.campaign){bar.append(btn(v.campaign.nextGame?"Next game":"Finish campaign","nextGame"),holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));}else bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));}
   else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
-  bar.append(playLink());
+  
   const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
 }
 </script>
