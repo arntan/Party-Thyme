@@ -101,7 +101,7 @@ function lobby(){
   right.append(chips,bot,card,b);
   if(!v.campaign)right.append(campaignSetup());
   if(v.campaign)right.append(campaignPanel());
-  right.append(playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  right.append(playLink(),exitLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   right.append(mb);wrap.append(left,right);app.append(wrap);
 }
 function testGameLobby(){
@@ -147,6 +147,7 @@ function campaignPanel(){
   return card;
 }
 function playLink(){const a=el("a","Open player screen","btn alt ctl");a.href="/j/"+code;return a}
+function exitLink(){const a=el("a","Back to Party Thyme","btn alt ctl");a.href="/";return a}
 function testGameScreen(){
   app.className="stage";
   const g=v.g,top=el("div","","top"),body=el("div","","body one"),bar=el("div","","ctlbar");
@@ -168,7 +169,7 @@ function testGameScreen(){
     (v.campaign.standings||[]).forEach(p=>standingsCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
     body.append(standingsCard);
   }
-  bar.append(playLink());const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
+  bar.append(playLink(),exitLink());const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
 }
 function stmt(x,rev){
   const c=el("div","","card");
