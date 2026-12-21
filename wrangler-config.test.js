@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
+const read = (name) => readFile(new URL("./" + name, import.meta.url), "utf8");
 const config = JSON.parse((await read("wrangler.jsonc")).replace(/^\s*\/\/.*$/gm, ""));
 
 test("every Durable Object binding is also declared for Previews", () => {
