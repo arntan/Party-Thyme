@@ -104,11 +104,34 @@ function secretBox(){
   mode="secret";ta.value=view.g.secret;ta.placeholder="Write a true secret about yourself...";
   app.append(ta,el("div","Saved automatically. Only you can see this until your round.","small"));
 }
+function testGamePlayer(me){
+  if(view.campaign){
+    const campaignCard=el("div","","card");
+    campaignCard.append(el("b","Campaign standings"));
+    (view.campaign.standings||[]).forEach(p=>campaignCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
+    app.append(campaignCard);
+  }
+  const g=view.g;
+  app.append(el("h2",g.phase==="lobby"?"Waiting for the host":g.phase==="final"?"Test game complete":"Contract test game"));
+  const score=(g.scores||[]).find(p=>p.id===view.you)?.score||0;
+  app.append(el("p","Your score: "+score));
+  const board=el("div","","card");
+  (g.scores||[]).slice().sort((a,b)=>b.score-a.score).forEach((p,i)=>board.append(el("div",(i+1)+". "+p.name+" — "+p.score+" points")));
+  app.append(board);
+  if(g.phase==="playing"){
+    const b=el("button","+1 point");
+    b.onclick=()=>send({type:"score"});
+    app.append(b);
+  }else if(g.phase==="final"){
+    app.append(el("p","The host can start another game from the host screen.","small"));
+  }
+}
 function draw(){draw0();hostExtras();tickTimers()}
 function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
   app.replaceChildren(header(me));
+  if(view.game.id==="contract-check"){testGamePlayer(me);return}
   if(view.campaign){
     const card=el("div","","card");
     card.append(el("b","Campaign standings"),el("div","Game "+Math.min(view.campaign.currentGame+1,view.campaign.length)+" of "+view.campaign.length,"small"));
