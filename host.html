@@ -65,6 +65,7 @@ function campaignSetup(){
   return card;
 }
 function lobby(){
+  if(v.game.id==="contract-check"){testGameLobby();return}
   app.className="wide";
   const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
   left.append(cv,el("div",code,"code"));
@@ -97,6 +98,28 @@ function lobby(){
   right.append(playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   right.append(mb);wrap.append(left,right);app.append(wrap);
 }
+function testGameLobby(){
+  app.className="wide";
+  const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div");
+  left.append(el("div",v.code,"code"));
+  right.append(el("div","Party Thyme  |  "+v.game.name,"small"),el("h2","Contract test game"),el("p","Players score points by tapping +1 on their phones. First to the target wins.","small"));
+  const chips=el("div","","chips");
+  v.players.forEach(p=>{const chip=el("span",p.name+(p.online?"":" (offline)"),p.online?"":"off");chips.append(chip)});
+  right.append(chips);
+  const settings=el("div","","card ctl");settings.append(el("b","Game settings"));
+  v.game.settings.forEach(d=>{
+    const val=v.settings[d.key],row=el("div","","set"),down=el("button","-","alt"),up=el("button","+","alt");
+    down.onclick=()=>api.send({type:"setting",key:d.key,value:val-d.step});
+    up.onclick=()=>api.send({type:"setting",key:d.key,value:val+d.step});
+    row.append(el("span",d.label),down,el("b",String(val)),up);settings.append(row);
+  });
+  right.append(settings);
+  const start=el("button","Start test game");start.disabled=!v.players.length;start.onclick=()=>api.send({type:"start"});
+  right.append(start);
+  if(!v.campaign)right.append(campaignSetup());
+  if(v.campaign)right.append(campaignPanel());
+  right.append(playLink(),mb);wrap.append(left,right);app.append(wrap);
+}
 function campaignPanel(){
   const c=v.campaign,card=el("div","","card ctl");
   card.append(el("b","Campaign standings"),el("div","Game "+Math.min(c.currentGame+1,c.length)+" of "+c.length,"small"));
@@ -110,6 +133,22 @@ function campaignPanel(){
   return card;
 }
 function playLink(){const a=el("a","Switch to player","btn alt ctl");a.href="/j/"+code;return a}
+function testGameScreen(){
+  app.className="stage";
+  const g=v.g,top=el("div","","top"),body=el("div","","body one"),bar=el("div","","ctlbar");
+  top.append(el("div","","small"),el("h2",g.phase==="final"?"Test game results":"Contract test game"));
+  const board=el("div","","card");
+  (g.scores||[]).slice().sort((a,b)=>b.score-a.score).forEach((p,i)=>board.append(el("div",(i+1)+". "+p.name+" — "+p.score+" points")));
+  body.append(board);
+  if(g.phase==="final"){
+    if(v.campaign)body.append(el("div","Campaign points have been added to the standings.","small"));
+    bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
+  }else{
+    bar.append(holdBtn("Hold to end game",()=>api.send({type:"end"})));
+  }
+  if(v.campaign)body.append(campaignPanel());
+  bar.append(playLink());const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
+}
 function stmt(x,rev){
   const c=el("div","","card");
   c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
@@ -118,6 +157,7 @@ function stmt(x,rev){
 }
 // Game screens: laid out to fit one 16:9 screen with no scrolling.
 function play(){
+  if(v.game.id==="contract-check"){testGameScreen();return}
   app.className="stage";
   const g=v.g,sub=g.subject&&g.subject.name,fin=g.phase==="final";
   const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,guess:"Find the real secret, then match the authors",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
