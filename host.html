@@ -141,8 +141,10 @@ function testGameScreen(){
   (g.scores||[]).slice().sort((a,b)=>b.score-a.score).forEach((p,i)=>board.append(el("div",(i+1)+". "+p.name+" — "+p.score+" points")));
   body.append(board);
   if(g.phase==="final"){
-    if(v.campaign)body.append(el("div","Campaign points have been added to the standings.","small"));
-    bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
+    if(v.campaign){
+      body.append(el("div","Campaign points have been added to the standings.","small"));
+      if(v.campaign.status==="active")bar.append(btn(v.campaign.nextGame?"Next game":"Finish campaign","nextGame"),holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));
+    }else bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
   }else{
     bar.append(holdBtn("Hold to end game",()=>api.send({type:"end"})));
   }
