@@ -1,0 +1,19 @@
+// Central game catalogue. The platform imports this registry, not individual game implementations.
+// Adding a game requires registering its module here; room lifecycle and launcher code remain unchanged.
+import * as inconvenientTruths from "./inconvenient-truths.js";
+import * as contractCheck from "./test-game.js";
+import { validateGameModule } from "./contract.js";
+
+const modules = [inconvenientTruths, contractCheck];
+for (const game of modules) validateGameModule(game);
+
+const byId = new Map(modules.map(game => [game.manifest.id, game]));
+const visible = new Set(["inconvenient-truths"]);
+
+export function getGame(id) {
+  return byId.get(id) || null;
+}
+
+export function listGames() {
+  return [...byId.values()].filter(game => visible.has(game.manifest.id)).map(game => game.manifest);
+}

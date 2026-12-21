@@ -4,24 +4,7 @@ import gamesPage from "./games.html";
 import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
-import * as truths from "./games/inconvenient-truths.js";
-import * as contractCheck from "./games/test-game.js";
-import { validateGameModule } from "./games/contract.js";
-import { createCampaign, addParticipant, recordCompletedGame, standings, proposeNextGame, LENGTH_PRESETS } from "./platform/campaign.js";
-
-const GAME_MODULES = new Map([
-  [truths.manifest.id, truths],
-  // Contract-check is deliberately registered for automated compatibility tests,
-  // but is not listed publicly until it has its own player/host presentation.
-  [contractCheck.manifest.id, contractCheck],
-]);
-for (const game of GAME_MODULES.values()) validateGameModule(game);
-const gameFor = (id) => GAME_MODULES.get(id);
-const publicGames = [truths.manifest];
-
-// Public catalogue is derived from each game's manifest.
-const GAMES = publicGames;
-const defaults = (game) => Object.fromEntries(game.settings.map((d) => [d.key, d.def]));
+import { getGame, listGames } from "./games/registry.js";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
 const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
