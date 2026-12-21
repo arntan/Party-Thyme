@@ -4,6 +4,7 @@ import * as campaign from "../platform/campaign.js";
 import * as truths from "../games/inconvenient-truths.js";
 import * as dummy from "../games/test-game.js";
 import { validateGameModule } from "../games/contract.js";
+import { getGame, listGames } from "../games/registry.js";
 
 test("both game modules satisfy the contract", () => {
   assert.equal(validateGameModule(truths), true);
@@ -76,4 +77,10 @@ test("dummy game can start, accept player actions and report results", () => {
   dummy.handle(state, players, { target: 2 }, { role: "player", id: "p1" }, { type: "score" });
   assert.equal(state.phase, "final");
   assert.deepEqual(dummy.getResults(state, players).placements[0], { playerId: "p1", score: 2, place: 1 });
+});
+
+test("game catalogue registers the dummy module without changing platform routing", () => {
+  assert.equal(getGame("contract-check"), dummy);
+  assert.equal(getGame("inconvenient-truths"), truths);
+  assert.ok(listGames().some(game => game.id === "inconvenient-truths"));
 });
