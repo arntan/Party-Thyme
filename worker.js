@@ -332,4 +332,37 @@ export class Room extends DurableObject {
     }
   }
 
+
+  async hello(ws, m) {
+    const s = this.s;
+    const token = String(m.token || "");
+    if (m.role === "host") {
+      if (!token || (await sha(token)) !== s.host) {
+        return this.send(ws, { type: "error", fatal: true, msg: "This device is not the host of this room" });
+      }
+      this.sockets.set(ws, { role: "host" });
+    } else if (m.role === "tv") {
+      this.sockets.set(ws, { role: "tv" }); // read-only big-screen view, open to anyone with the room code
+    } else {
+      const h = token && (await sha(token));
+      let p = h && s.players.find((x) => x.token === h);
+      if (!p) {
+        const name = String(m.nickname || "").trim().slice(0, 16);
+        if (!name) return this.send(ws, { type: "need_name" });
+        if (s.status !== "lobby" && s.campaign?.status !== "active") return this.send(ws, { type: "error", fatal: true, msg: "This game has already started" });
+        if (s.players.length >= 50) return this.send(ws, { type: "error", fatal: true, msg: "This room is full" });
+        if (s.players.some((x) => x.name.toLowerCase() === name.toLowerCase())) {
+          return this.send(ws, { type: "error", msg: "That name is taken, try another" });
+        }
+        const secret = rand(16);
+        p = { id: rand(4), token: await sha(secret), name };
+        s.players.push(p);
+        if (s.campaign?.status === "active") addParticipant(s.campaign, p);
+        this.send(ws, { type: "joined", token: secret });
+      }
+      this.sockets.set(ws, { role: "player", id: p.id });
+    }
+    await this.save();
+    this.broadcast();
+  }
 }
