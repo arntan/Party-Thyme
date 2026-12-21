@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as campaign from "../platform/campaign.js";
+import * as truths from "../games/inconvenient-truths.js";
+import * as dummy from "../games/test-game.js";
+import { validateGameModule } from "../games/contract.js";
+
+test("both game modules satisfy the contract", () => {
+  assert.equal(validateGameModule(truths), true);
+  assert.equal(validateGameModule(dummy), true);
+});
+
+test("campaign placement points follow the agreed schedule", () => {
+  const awards = campaign.pointsForPlacements([
+    { playerId: "a", place: 1 }, { playerId: "b", place: 2 },
+    { playerId: "c", place: 8 }, { playerId: "d", place: 9 },
+    { playerId: "e", place: 12 }
+  ]);
+  assert.deepEqual(awards, { a: 150, b: 145, c: 115, d: 100, e: 100 });
+});
+
+test("tied places share the average points for occupied positions", () => {
+  const awards = campaign.pointsForPlacements([
+    { playerId: "a", place: 1 }, { playerId: "b", place: 1 },
+    { playerId: "c", place: 3 }
+  ]);
+  assert.deepEqual(awards, { a: 150, b: 150, c: 140 });
+});
+
+test("late joiners receive the median of all existing campaign totals", () => {
+  const c = campaign.createCampaign({ id: "c1", length: 5 }, [
+    { id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }
+  ]);
+  c.participants.a.total = 100;
+  c.participants.b.total = 150;
+  c.participants.c.total = 250;
+  const p = campaign.addParticipant(c, { id: "d", name: "D" }, 1234);
+  assert.equal(p.total, 150);
+  assert.deepEqual(p.adjustments, [{ type: "late-join-median", points: 150, at: 1234 }]);
+});
+
+test("standings rank players and expose games remaining", () => {
+  const c = campaign.createCampaign({ id: "c1", length: 5 }, [
+    { id: "a", name: "A" }, { id: "b", name: "B" }
+  ]);
+  c.participants.a.total = 300;
+  c.participants.a.gamesPlayed = 2;
+  c.participants.b.total = 150;
+  const rows = campaign.standings(c);
+  assert.equal(rows[0].rank, 1);
+  assert.equal(rows[0].gamesRemaining, 3);
+  assert.equal(rows[1].rank, 2);
+});
+
+test("completed games award points only to their recorded participants", () => {
+  const c = campaign.createCampaign({ id: "c1", length: 3 }, [
+    { id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }
+  ]);
+  c.status = "active";
+  campaign.recordCompletedGame(c, {
+    gameId: "contract-check", gameName: "Contract Check",
+    participants: [{ id: "a" }, { id: "b" }],
+    results: { placements: [{ playerId: "a", place: 1 }, { playerId: "b", place: 2 }] },
+    completedAt: 5000
+  });
+  assert.equal(c.participants.a.total, 150);
+  assert.equal(c.participants.b.total, 145);
+  assert.equal(c.participants.c.total, 0);
+  assert.equal(c.history[0].sequence, 1);
+});
+
+test("dummy game can start, accept player actions and report results", () => {
+  const state = dummy.create(), players = [{ id: "p1", name: "One" }];
+  dummy.begin(state, players, dummy.validateConfig({ target: 2 }), 1000);
+  dummy.handle(state, players, { target: 2 }, { role: "player", id: "p1" }, { type: "score" });
+  dummy.handle(state, players, { target: 2 }, { role: "player", id: "p1" }, { type: "score" });
+  assert.equal(state.phase, "final");
+  assert.deepEqual(dummy.getResults(state, players).placements[0], { playerId: "p1", score: 2, place: 1 });
+});
