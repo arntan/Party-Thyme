@@ -257,7 +257,13 @@ export class Room extends DurableObject {
       s.players.push(bot.player);
       if (bot.secret) s.g.secrets[id] = bot.secret;
     } else if (host && m.type === "kick" && s.status === "lobby") {
-      s.players = s.players.filter((p) => p.id !== m.id);
+      if (s.campaign?.status === "active") {
+        const player = s.players.find(p => p.id === m.id);
+        if (player && !player.bot) player.left = true;
+        else s.players = s.players.filter(p => p.id !== m.id);
+      } else {
+        s.players = s.players.filter((p) => p.id !== m.id);
+      }
       for (const [sock, x] of this.sockets) {
         if (x.role === "player" && x.id === m.id) {
           this.send(sock, { type: "error", fatal: true, msg: "You were removed from this room" });
@@ -293,7 +299,7 @@ export class Room extends DurableObject {
     const results = game.getResults(s.g, s.players);
     if (!results) return;
     const eligible = new Set(s.currentGameParticipantIds || s.players.filter(p => !p.bot).map(p => p.id));
-    results.placements = results.placements.filter(row => eligible.has(row.playerId));
+    results.placements = results.placements.filter(row => eligible.has(row.playerId) && !s.players.find(p => p.id === row.playerId)?.left);
     recordCompletedGame(s.campaign, {
       gameId: game.manifest.id, gameName: game.manifest.name,
       results, config: s.settings,
