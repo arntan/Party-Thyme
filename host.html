@@ -45,7 +45,7 @@ const btn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>api.send({type:t});re
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function draw(){
   app.replaceChildren();
-  if(!document.getElementById("platformBack")){const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Back to Party Thyme");back.onclick=()=>{if(confirm("Leaving now will end this room and the current game will be lost. Return to Party Thyme?"))location.href="/"};document.body.append(back)}
+  if(!document.getElementById("platformBack")){const back=el("a","‹","platform-back");back.id="platformBack";back.href="/j/"+code;back.setAttribute("aria-label","Back to player screen");document.body.append(back)}
   if(v.status==="lobby"){document.body.classList.add("platform-shell");lobby()}else{document.body.classList.remove("platform-shell");play()}
   tickTimers();music();
 }
