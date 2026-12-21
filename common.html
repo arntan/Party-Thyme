@@ -103,7 +103,9 @@ body.platform-shell button.hold::after{background:#D9827066}
 body.platform-shell .board li{border-bottom-color:#DED2BE}
 
 /* Compact platform navigation and campaign settings modal. */
-.platform-back{position:fixed;z-index:20;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:44px!important;height:44px;padding:0!important;margin:0!important;border-radius:50%!important;background:#F3EBDD!important;color:#315B3D!important;border:1px solid #DED2BE!important;font-size:32px!important;line-height:1!important;box-shadow:0 2px 8px #24362a22}
+.platform-back{position:fixed;z-index:20;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;margin:0;border-radius:50%;background:#F3EBDD;color:#315B3D;border:1px solid #DED2BE;font-size:32px;line-height:1;text-decoration:none;box-shadow:0 2px 8px #24362a22}
+body:has(#platformBack) #app{padding-top:58px}
+
 .campaign-dialog{border:0;border-radius:22px;padding:0;width:min(92vw,440px);max-width:440px;background:transparent;color:inherit}
 .campaign-dialog::backdrop{background:#17251dcc;backdrop-filter:blur(3px)}
 .campaign-dialog-panel{background:#F3EBDD;color:#24362A;border:1px solid #DED2BE;border-radius:22px;padding:24px;text-align:left;box-shadow:0 18px 60px #0003}
@@ -112,7 +114,6 @@ body.platform-shell .board li{border-bottom-color:#DED2BE}
 .campaign-dialog-actions{display:flex;gap:10px;margin-top:16px}
 .campaign-dialog-actions button{margin:0;flex:1}
 
-.platform-nav-button{background:#F3EBDD!important;color:#315B3D!important;border:1px solid #DED2BE!important}
 .platform-menu-back{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#F3EBDD;color:#315B3D;text-decoration:none;font-size:32px;font-weight:800;border:1px solid #DED2BE}
 </style>
 <script>
