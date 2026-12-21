@@ -9,6 +9,8 @@ import { getGame, listGames } from "../games/registry.js";
 test("both game modules satisfy the contract", () => {
   assert.equal(validateGameModule(truths), true);
   assert.equal(validateGameModule(dummy), true);
+  assert.equal(truths.manifest.ui.host.kind, "custom");
+  assert.equal(dummy.manifest.ui.player.kind, "scoreboard");
 });
 
 test("campaign placement points follow the agreed schedule", () => {
