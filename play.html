@@ -232,7 +232,7 @@ function header(me){
   const row=el("div","","hrow");row.append(el("span","Room "+code+(me?"  |  "+me.name:""),"small"));
   let b=null;
   if(HT){
-    b=el("a","Host controls","btn host-controls-link hb");
+    b=el("a","Host controls","btn game-controls-link hb");
     b.href="/host/"+code;
   }else if(window.top===window){b=el("button","TV view","alt hb");b.onclick=showTV}
   if(b)row.append(b);
