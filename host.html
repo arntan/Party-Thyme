@@ -125,9 +125,17 @@ function campaignPanel(){
   card.append(el("b","Campaign standings"),el("div","Game "+Math.min(c.currentGame+1,c.length)+" of "+c.length,"small"));
   (c.standings||[]).forEach(p=>card.append(el("div",p.rank+". "+p.name+" — "+p.points+" points ("+p.gamesPlayed+" played)","small")));
   if(c.status==="active"&&v.g.phase==="final"){
-    const next=el("button",c.nextGame?"Next game":"Finish campaign");
-    next.onclick=()=>api.send({type:"nextGame"});
-    card.append(next,holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));
+    const choices=el("select");
+    const available=c.gameCatalogue||[];
+    available.forEach(game=>{
+      const option=el("option",game.name);option.value=game.id;choices.append(option);
+    });
+    if(c.nextGame)choices.value=c.nextGame;
+    const next=el("button",c.nextGame?"Next game":"Choose a game");
+    next.disabled=!available.length;
+    next.onclick=()=>api.send({type:"nextGame",gameId:choices.value});
+    card.append(el("div","Choose the next game. You can select a previous game to repeat it.","small"),choices,next,
+      holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));
   }
   if(c.status==="completed"||c.status==="ended")card.append(el("b",c.status==="completed"?"Campaign complete":"Campaign ended"));
   return card;
