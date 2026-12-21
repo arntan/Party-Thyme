@@ -103,7 +103,9 @@ body.platform-shell button.hold::after{background:#D9827066}
 body.platform-shell .board li{border-bottom-color:#DED2BE}
 
 /* Compact platform navigation and campaign settings modal. */
-.platform-back{position:fixed;z-index:20;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;margin:0;border-radius:50%;background:#F3EBDD;color:#315B3D;border:1px solid #DED2BE;font-size:32px;line-height:1;text-decoration:none;box-shadow:0 2px 8px #24362a22}
+.platform-back{position:fixed;z-index:20;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;margin:0;border-radius:50%;background:var(--t);color:#12302c;border:1px solid #ffffff55;font-size:32px;line-height:1;text-decoration:none;box-shadow:0 2px 8px #0003}
+body.platform-shell .platform-back{background:#F3EBDD;color:#315B3D;border-color:#DED2BE}
+
 body:has(#platformBack) #app{padding-top:58px}
 
 .campaign-dialog{border:0;border-radius:22px;padding:0;width:min(92vw,440px);max-width:440px;background:transparent;color:inherit}
