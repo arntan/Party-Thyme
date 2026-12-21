@@ -232,8 +232,10 @@ export class Room extends DurableObject {
       const n = s.players.filter((p) => p.bot).length;
       if (n >= 8 || s.players.length >= 50) return;
       const id = rand(4);
-      s.players.push({ id, token: "", bot: true, name: BOT_NAMES.find((b) => !s.players.some((p) => p.name === b)) || "Bot" + (n + 1) });
-      s.g.secrets[id] = pick(BOT_SECRETS);
+      const bot = gameFor(s.gameId).createBot?.(s.players, id);
+      if (!bot) return;
+      s.players.push(bot.player);
+      if (bot.secret) s.g.secrets[id] = bot.secret;
     } else if (host && m.type === "kick" && s.status === "lobby") {
       s.players = s.players.filter((p) => p.id !== m.id);
       for (const [sock, x] of this.sockets) {
