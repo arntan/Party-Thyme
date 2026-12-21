@@ -83,6 +83,7 @@ test("game catalogue registers the dummy module without changing platform routin
   assert.equal(getGame("contract-check"), dummy);
   assert.equal(getGame("inconvenient-truths"), truths);
   assert.ok(listGames().some(game => game.id === "inconvenient-truths"));
+  assert.ok(listGames().some(game => game.id === "contract-check"));
 });
 
 
@@ -107,4 +108,17 @@ test("campaign stops proposing games when its configured length is reached", () 
   c.status = "active";
   c.history.push({ gameId: "a" });
   assert.equal(campaign.proposeNextGame(c, [{ id: "a" }]), null);
+});
+
+
+test("contract test game supports host end and replay controls", () => {
+  const state = dummy.create();
+  const players = [{ id: "p1", name: "One" }];
+  const config = dummy.validateConfig({ target: 10 });
+  dummy.begin(state, players, config, 1000);
+  dummy.handle(state, players, config, { role: "host" }, { type: "end" }, 2000);
+  assert.equal(state.phase, "final");
+  dummy.handle(state, players, config, { role: "host" }, { type: "again" }, 3000);
+  assert.equal(state.phase, "lobby");
+  assert.deepEqual(state.scores, {});
 });
