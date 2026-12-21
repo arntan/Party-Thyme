@@ -221,11 +221,13 @@ function draw0(){
   }
 }
 function ensurePlayerBack(){
-  if(document.getElementById("platformBack"))return;
-  const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Leave game");
-  back.onclick=()=>{
-    if(confirm("Leave this game and return to Party Thyme? Your current room may be lost."))location.href="/";
-  };
+  const existing=document.getElementById("platformBack");
+  // The back arrow is only for the pre-game lobby. Never show an exit control
+  // while a game is in progress or on its results screen.
+  if(view?.status!=="lobby"){existing?.remove();return}
+  if(existing)return;
+  const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Back to game selection");
+  back.onclick=()=>{location.href="/"};
   document.body.append(back);
 }
 function header(me){
