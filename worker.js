@@ -230,11 +230,11 @@ export class Room extends DurableObject {
         allowRepeats: m.allowRepeats === true,
         hostOverride: true,
         selectionPolicy: "host"
-      } }, s.players, now);
+      } }, s.players.filter(p => !p.bot), now);
       s.campaign.status = "active";
     } else if (host && m.type === "start" && s.status === "lobby") {
       err = gameFor(s.gameId).begin(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), now);
-      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; }
+      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; s.currentGameParticipantIds = s.players.filter(p => !p.bot).map(p => p.id); }
     } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = gameFor(s.gameId).manifest;
       const def = game.settings.find((d) => d.key === m.key);

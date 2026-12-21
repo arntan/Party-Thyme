@@ -106,7 +106,15 @@ function play(){
   l.append(el("div",fin?"Party Thyme  |  Room "+code:"Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"),el("h2",title));
   top.append(l);if(g.deadline)top.append(timerEl());
   const body=el("div","","body"),side=el("aside","","side"),stm=el("div","","stmts");
-  if(fin)body.append(podium(g.scores),board(g.scores));
+  if(fin){
+    body.append(podium(g.scores),board(g.scores));
+    if(v.campaign){
+      const standingsCard=el("div","","card");
+      standingsCard.append(el("b","Campaign standings"));
+      (v.campaign.standings||[]).forEach(p=>standingsCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
+      body.append(standingsCard);
+    }
+  }
   else if(g.phase==="intro"||g.phase==="fakes"){
     body.className="body one";const h=el("div","","hero");
     if(g.phase==="intro")h.append(el("div","Everyone else: get ready to write a fake secret about "+sub));
@@ -125,7 +133,7 @@ function play(){
     body.append(stm,side);
   }
   const bar=el("div","","ctlbar");
-  if(fin){if(v.campaign)bar.append(btn(v.campaign.nextGame?"Next game":"Campaign standings","nextGame"));else bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));}
+  if(fin){if(v.campaign){bar.append(btn(v.campaign.nextGame?"Next game":"Finish campaign","nextGame"),holdBtn("Hold to end campaign",()=>api.send({type:"endCampaign"})));}else bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));}
   else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
   bar.append(playLink());
   const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
