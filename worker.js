@@ -187,7 +187,7 @@ export class Room extends DurableObject {
       you: me.id || null,
       code: s.code,
       status: s.status,
-      game: { id: game.id, name: game.name, settings: game.settings },
+      game: { id: game.id, name: game.name, settings: game.settings, ui: game.ui },
       settings: s.settings || defaults(game),
       now: Date.now(),
       g: gameFor(s.gameId).view(s.g, s.players, me),
