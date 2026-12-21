@@ -191,7 +191,7 @@ export class Room extends DurableObject {
       settings: s.settings || defaults(game),
       now: Date.now(),
       g: gameFor(s.gameId).view(s.g, s.players, me),
-      players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: !!p.bot || online.has(p.id) })),
+      players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, left: !!p.left, online: !!p.bot || (!p.left && online.has(p.id)) })),
       campaign: s.campaign ? {
         status: s.campaign.status, length: s.campaign.length,
         currentGame: s.campaign.currentGame, history: s.campaign.history,
@@ -219,11 +219,11 @@ export class Room extends DurableObject {
         allowRepeats: m.allowRepeats === true,
         hostOverride: true,
         selectionPolicy: "host"
-      } }, s.players.filter(p => !p.bot), now);
+      } }, s.players.filter(p => !p.bot && !p.left), now);
       s.campaign.status = "active";
     } else if (host && m.type === "start" && s.status === "lobby") {
       err = gameFor(s.gameId).begin(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), now);
-      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; s.currentGameParticipantIds = s.players.filter(p => !p.bot).map(p => p.id); }
+      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; s.currentGameParticipantIds = s.players.filter(p => !p.bot && !p.left).map(p => p.id); }
     } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = gameFor(s.gameId).manifest;
       const def = game.settings.find((d) => d.key === m.key);
@@ -264,9 +264,15 @@ export class Room extends DurableObject {
           this.sockets.delete(sock);
         }
       }
-    } else if (me.role === "player" && m.type === "leave" && s.status === "lobby") {
-      s.players = s.players.filter((p) => p.id !== me.id); // a host who switches to spectating leaves the player list
-      delete s.g.secrets[me.id];
+    } else if (me.role === "player" && m.type === "leave" && (s.status === "lobby" || s.campaign?.status === "active")) {
+      if (s.campaign?.status === "active") {
+        // Keep the player record and campaign identity so a permanent leave does not erase progress.
+        const player = s.players.find(p => p.id === me.id);
+        if (player) player.left = true;
+      } else {
+        s.players = s.players.filter((p) => p.id !== me.id);
+      }
+      if (s.g.secrets) delete s.g.secrets[me.id];
       this.sockets.delete(ws);
     } else {
       // Game messages. Only one game exists so far; later this will pick the game by s.gameId.
@@ -351,6 +357,7 @@ export class Room extends DurableObject {
         if (s.campaign?.status === "active") addParticipant(s.campaign, p);
         this.send(ws, { type: "joined", token: secret });
       }
+      p.left = false;
       this.sockets.set(ws, { role: "player", id: p.id });
     }
     await this.save();
