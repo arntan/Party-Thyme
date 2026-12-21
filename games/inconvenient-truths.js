@@ -41,3 +41,28 @@ export function getResults(state, players) {
     return { ...p, place };
   }) };
 }
+
+const BOT_NAMES = ["Botty", "Beep", "Boop", "Sparky", "Robo", "Gizmo", "Pixel", "Widget"];
+const BOT_SECRETS = ["I once cried at a dog food ad", "I have never seen a Star Wars film", "I sleep with a night light", "I can't whistle", "I talk to my plants", "I ate a whole cake alone once", "I still sleep with a stuffed toy", "I have a fear of pigeons"];
+const BOT_FAKES = ["I got stuck in a lift for hours", "I am afraid of balloons", "I once met a famous singer", "I secretly love karaoke", "I have never ridden a bike", "I talk in my sleep", "I collect bottle caps", "I won a pie eating contest"];
+const pick = (a) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
+export function createBot(players, id) {
+  const n = players.filter(p => p.bot).length;
+  const name = BOT_NAMES.find(b => !players.some(p => p.name === b)) || "Bot" + (n + 1);
+  return { player: { id, token: "", bot: true, name }, secret: pick(BOT_SECRETS) };
+}
+export function botMessages(state, players, bot) {
+  const r = state.r;
+  if (!r) return [];
+  const isSubject = bot.id === r.subject;
+  if (state.phase === "fakes" && !isSubject && !r.fakes[bot.id]) return [{ type: "fake", text: pick(BOT_FAKES) }];
+  if (state.phase === "guess" && !(bot.id in r.locked)) {
+    const own = r.st.filter(x => x.by !== bot.id && !(isSubject && x.truth));
+    const voted = isSubject || !own.length ? null : pick(own);
+    const fakes = own.filter(x => x !== voted);
+    const candidates = players.filter(p => p.id !== bot.id && p.id !== r.subject).sort(() => Math.random() - 0.5);
+    return [...(voted ? [{ type: "vote", sid: voted.id }] : []), ...fakes.slice(0, candidates.length).map((x,i)=>({type:"match",sid:x.id,who:candidates[i].id})), {type:"lock"}];
+  }
+  return [];
+}
+export function botDelay() { return 1000 + Math.random() * 4000; }
