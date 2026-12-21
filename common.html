@@ -118,9 +118,8 @@ body:has(#platformBack) #app{padding-top:58px}
 
 .platform-menu-back{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#F3EBDD;color:#315B3D;text-decoration:none;font-size:32px;font-weight:800;border:1px solid #DED2BE}
 
-/* Host controls is platform navigation, not a game action. Keep its identity beige/green on every game palette. */
-a.host-controls-link{background:#F3EBDD!important;color:#315B3D!important;border:1px solid #DED2BE!important}
-body.platform-shell a.host-controls-link{background:#F3EBDD!important;color:#315B3D!important;border-color:#DED2BE!important}
+/* Host controls belongs to the active game UI, not the campaign/platform shell. */
+a.game-controls-link{background:#3B2A5C!important;color:#FFF7E8!important;border:1px solid #655184!important}
 </style>
 <script>
 const $=s=>document.querySelector(s);
