@@ -153,7 +153,7 @@ function testGamePlayer(me){
     app.append(el("p","The host can start another game from the host screen.","small"));
   }
 }
-function draw(){draw0();tickTimers()}
+function draw(){draw0();ensurePlayerBack();tickTimers()}
 function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
@@ -219,6 +219,14 @@ function draw0(){
     if(real)app.append(el("div","The real secret was","small"),el("p",real.text));
     app.append(el("p","Your score: "+myScore),board(g.scores),el("div","Next round starts automatically.","small"));
   }
+}
+function ensurePlayerBack(){
+  if(document.getElementById("platformBack"))return;
+  const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Leave game");
+  back.onclick=()=>{
+    if(confirm("Leave this game and return to Party Thyme? Your current room may be lost."))location.href="/";
+  };
+  document.body.append(back);
 }
 function header(me){
   const row=el("div","","hrow");row.append(el("span","Room "+code+(me?"  |  "+me.name:""),"small"));
