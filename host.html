@@ -65,7 +65,7 @@ function campaignSetup(){
   return card;
 }
 function lobby(){
-  if(v.game.id==="contract-check"){testGameLobby();return}
+  if(v.game.ui?.host?.kind==="scoreboard"){testGameLobby();return}
   app.className="wide";
   const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
   left.append(cv,el("div",code,"code"));
