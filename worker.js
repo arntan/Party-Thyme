@@ -230,7 +230,7 @@ export class Room extends DurableObject {
       const val = Math.round(Number(m.value));
       if (!def || !Number.isFinite(val)) return;
       s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
-    } else if (host && m.type === "nextGame" && s.campaign?.status === "active" && s.g.phase === "final") {
+    } else if (host && m.type === "nextGame" && s.campaign?.status === "active" && gameFor(s.gameId).getResults(s.g, s.players)) {
       const next = proposeNextGame(s.campaign, publicGames, { overrideGameId: m.gameId || null });
       if (!next) {
         s.campaign.status = "completed";
@@ -244,7 +244,7 @@ export class Room extends DurableObject {
       }
     } else if (host && m.type === "endCampaign" && s.campaign?.status === "active") {
       s.campaign.status = "ended";
-    } else if (host && m.type === "again" && s.g.phase === "final" && !s.campaign) {
+    } else if (host && m.type === "again" && gameFor(s.gameId).getResults(s.g, s.players) && !s.campaign) {
       gameFor(s.gameId).reset(s.g);
       s.status = "lobby";
       this.botDone.clear();
@@ -298,7 +298,7 @@ export class Room extends DurableObject {
 
   recordCampaignGame() {
     const s = this.s;
-    if (!s?.campaign || s.campaign.status !== "active" || s.campaignGameRecorded || s.g.phase !== "final") return;
+    if (!s?.campaign || s.campaign.status !== "active" || s.campaignGameRecorded) return;
     const game = gameFor(s.gameId);
     const results = game.getResults(s.g, s.players);
     if (!results) return;
