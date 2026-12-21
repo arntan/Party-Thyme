@@ -284,6 +284,7 @@ export class Room extends DurableObject {
       err = gameFor(s.gameId).handle(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), me, m, now);
     }
     if (typeof err === "string") this.send(ws, { type: "error", msg: err });
+    this.recordCampaignGame();
     await this.save();
     this.broadcast();
     this.bots();
@@ -323,6 +324,7 @@ export class Room extends DurableObject {
         for (const message of messages) {
           game.handle(current.g, current.players, config, { role: "player", id: bot.id }, message, Date.now());
         }
+        this.recordCampaignGame();
         await this.save();
         this.broadcast();
         this.bots();
