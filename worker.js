@@ -244,6 +244,10 @@ export class Room extends DurableObject {
       }
     } else if (host && m.type === "endCampaign" && s.campaign?.status === "active") {
       s.campaign.status = "ended";
+    } else if (host && m.type === "again" && s.g.phase === "final" && !s.campaign) {
+      gameFor(s.gameId).reset(s.g);
+      s.status = "lobby";
+      this.botDone.clear();
     } else if (host && m.type === "lobby" && s.status !== "lobby" && !s.campaign) {
       s.status = "lobby";
       this.botDone.clear();
