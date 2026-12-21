@@ -8,7 +8,7 @@ const modules = [inconvenientTruths, contractCheck];
 for (const game of modules) validateGameModule(game);
 
 const byId = new Map(modules.map(game => [game.manifest.id, game]));
-const visible = new Set(["inconvenient-truths"]);
+const visible = new Set(["inconvenient-truths", "contract-check"]);
 
 export function getGame(id) {
   return byId.get(id) || null;
