@@ -148,7 +148,12 @@ function testGameScreen(){
   }else{
     bar.append(holdBtn("Hold to end game",()=>api.send({type:"end"})));
   }
-  if(v.campaign)body.append(campaignPanel());
+  if(v.campaign){
+    const standingsCard=el("div","","card");
+    standingsCard.append(el("b","Campaign standings"));
+    (v.campaign.standings||[]).forEach(p=>standingsCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
+    body.append(standingsCard);
+  }
   bar.append(playLink());const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
 }
 function stmt(x,rev){
