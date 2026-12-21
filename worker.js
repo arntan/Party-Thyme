@@ -6,6 +6,11 @@ import playPage from "./play.html";
 import common from "./common.html";
 import { getGame, listGames } from "./games/registry.js";
 
+const gameFor = getGame;
+const publicGames = listGames();
+const GAMES = publicGames;
+const defaults = (game) => Object.fromEntries(game.settings.map((d) => [d.key, d.def]));
+
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
 const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
 
