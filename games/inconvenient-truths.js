@@ -6,6 +6,7 @@ export const manifest = {
   name: "Inconvenient Truths",
   blurb: "Spot the real secret among the fakes, then work out who wrote each one.",
   minPlayers: 3, maxPlayers: 50,
+  ui: { host: { kind: "custom" }, player: { kind: "custom" } },
   settings: [
     { key: "fakeSecs", label: "Fake secret time (seconds)", def: 30, min: 5, max: 300, step: 5 },
     { key: "guessSecs", label: "Guessing and matching time (seconds)", def: 20, min: 5, max: 300, step: 5 },
