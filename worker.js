@@ -4,29 +4,23 @@ import gamesPage from "./games.html";
 import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
-import * as truths from "./truths.js";
+import * as truths from "./games/inconvenient-truths.js";
+import * as contractCheck from "./games/test-game.js";
+import { validateGameModule } from "./games/contract.js";
 
-// Game registry: add a new game here. The platform only needs this metadata.
-const GAMES = [
-  {
-    id: "inconvenient-truths",
-    version: "0.1.0",
-    name: "Inconvenient Truths",
-    blurb: "Spot the real secret among the fakes, then work out who wrote each one.",
-    settings: [
-      { key: "fakeSecs", label: "Fake secret time (seconds)", def: 30, min: 5, max: 300, step: 5 },
-      { key: "guessSecs", label: "Guessing and matching time (seconds)", def: 20, min: 5, max: 300, step: 5 },
-      { key: "revealSecs", label: "Reveal and scores time (seconds)", def: 15, min: 5, max: 60, step: 5 },
-      { key: "maxChars", label: "Secret length limit (characters)", def: 120, min: 20, max: 300, step: 10 },
-    ],
-  },
-];
-// Test bots: the host can add these in the lobby. They write secrets, fakes, votes and matches on their own.
-const BOT_NAMES = ["Botty", "Beep", "Boop", "Sparky", "Robo", "Gizmo", "Pixel", "Widget"];
-const BOT_SECRETS = ["I once cried at a dog food ad", "I have never seen a Star Wars film", "I sleep with a night light", "I can't whistle", "I talk to my plants", "I ate a whole cake alone once", "I still sleep with a stuffed toy", "I have a fear of pigeons"];
-const BOT_FAKES = ["I got stuck in a lift for hours", "I am afraid of balloons", "I once met a famous singer", "I secretly love karaoke", "I have never ridden a bike", "I talk in my sleep", "I collect bottle caps", "I won a pie eating contest"];
-const pick = (a) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
-const defaults = (g) => Object.fromEntries(g.settings.map((d) => [d.key, d.def]));
+const GAME_MODULES = new Map([
+  [truths.manifest.id, truths],
+  // Contract-check is deliberately registered for automated compatibility tests,
+  // but is not listed publicly until it has its own player/host presentation.
+  [contractCheck.manifest.id, contractCheck],
+]);
+for (const game of GAME_MODULES.values()) validateGameModule(game);
+const gameFor = (id) => GAME_MODULES.get(id);
+const publicGames = [truths.manifest];
+
+// Public catalogue is derived from each game's manifest.
+const GAMES = publicGames;
+const defaults = (game) => Object.fromEntries(game.settings.map((d) => [d.key, d.def]));
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ"; // no I, L or O
 const EXPIRY = 4 * 60 * 60 * 1000; // rooms vanish after 4 hours of inactivity
@@ -124,7 +118,7 @@ export class Room extends DurableObject {
     this.botDone = new Set(); // which bot has already acted in which phase
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get("room")) || null;
-      if (this.s && !this.s.g) this.s.g = truths.create();
+      if (this.s && !this.s.g) this.s.g = gameFor(this.s.gameId)?.create() || null;
     });
   }
 
@@ -144,7 +138,7 @@ export class Room extends DurableObject {
     const s = this.s, now = Date.now();
     if (!s) return;
     if (s.g.deadline && now >= s.g.deadline) {
-      truths.advance(s.g, s.players, now); // a phase timer ran out
+      gameFor(s.gameId).advance(s.g, s.players, now); // a phase timer ran out
       await this.save();
       this.broadcast();
       return this.bots();
@@ -164,7 +158,10 @@ export class Room extends DurableObject {
     if (path === "/init") {
       if (this.s) return new Response("exists", { status: 409 });
       const { code, gameId, hostToken } = await req.json();
-      this.s = { code, gameId, host: await sha(hostToken), status: "lobby", players: [], settings: defaults(GAMES.find((g) => g.id === gameId)), g: truths.create() };
+      const game = gameFor(gameId);
+      if (!game) return new Response("Unknown game", { status: 400 });
+      const settings = game.validateConfig(defaults(game.manifest));
+      this.s = { code, gameId, host: await sha(hostToken), status: "lobby", players: [], settings, g: game.create() };
       await this.save();
       return new Response("ok");
     }
@@ -192,7 +189,7 @@ export class Room extends DurableObject {
 
   view(me) {
     const s = this.s;
-    const game = GAMES.find((g) => g.id === s.gameId);
+    const game = gameFor(s.gameId).manifest;
     const online = new Set([...this.sockets.values()].filter((x) => x.role === "player").map((x) => x.id));
     return {
       type: "view",
@@ -203,7 +200,7 @@ export class Room extends DurableObject {
       game: { id: game.id, name: game.name, settings: game.settings },
       settings: s.settings || defaults(game),
       now: Date.now(),
-      g: truths.view(s.g, s.players, me),
+      g: gameFor(s.gameId).view(s.g, s.players, me),
       players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: !!p.bot || online.has(p.id) })),
     };
   }
@@ -219,10 +216,10 @@ export class Room extends DurableObject {
     const s = this.s, host = me.role === "host", now = Date.now();
     let err;
     if (host && m.type === "start" && s.status === "lobby") {
-      err = truths.begin(s.g, s.players, s.settings || defaults(GAMES[0]), now);
+      err = gameFor(s.gameId).begin(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), now);
       if (!err) { s.status = "playing"; this.botDone.clear(); }
     } else if (host && m.type === "setting" && s.status === "lobby") {
-      const game = GAMES.find((g) => g.id === s.gameId);
+      const game = gameFor(s.gameId).manifest;
       const def = game.settings.find((d) => d.key === m.key);
       const val = Math.round(Number(m.value));
       if (!def || !Number.isFinite(val)) return;
@@ -230,7 +227,7 @@ export class Room extends DurableObject {
     } else if (host && m.type === "lobby" && s.status !== "lobby") {
       s.status = "lobby";
       this.botDone.clear();
-      truths.reset(s.g);
+      gameFor(s.gameId).reset(s.g);
     } else if (host && m.type === "addbot" && s.status === "lobby") {
       const n = s.players.filter((p) => p.bot).length;
       if (n >= 8 || s.players.length >= 50) return;
@@ -251,7 +248,7 @@ export class Room extends DurableObject {
       this.sockets.delete(ws);
     } else {
       // Game messages. Only one game exists so far; later this will pick the game by s.gameId.
-      err = truths.handle(s.g, s.players, s.settings || defaults(GAMES[0]), me, m, now);
+      err = gameFor(s.gameId).handle(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), me, m, now);
     }
     if (typeof err === "string") this.send(ws, { type: "error", msg: err });
     await this.save();
