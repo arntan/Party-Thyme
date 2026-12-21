@@ -140,6 +140,7 @@ export class Room extends DurableObject {
     if (!s) return;
     if (s.g.deadline && now >= s.g.deadline) {
       gameFor(s.gameId).advance(s.g, s.players, now); // a phase timer ran out
+      this.recordCampaignGame();
       await this.save();
       this.broadcast();
       return this.bots();
