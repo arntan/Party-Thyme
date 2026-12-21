@@ -74,7 +74,7 @@ function hostExtras(){
   if(!HT||!view)return;
   const g=view.g;
   if(g.phase==="lobby"){
-    if(view.game.id==="contract-check"){app.append(testGameHostCard());return}
+    if(view.game.ui?.player?.kind==="scoreboard"){app.append(testGameHostCard());return}
     if(hview==="setup")app.append(hostCard());
     else{const b=el("button","Back to host setup","alt");b.onclick=()=>{hview="setup";draw()};app.append(b)}
     return;
