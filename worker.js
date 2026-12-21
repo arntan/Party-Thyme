@@ -259,3 +259,29 @@ export class Room extends DurableObject {
   }
 
 
+  bots() {
+    const s = this.s;
+    if (!s || s.status !== "playing") return;
+    const game = gameFor(s.gameId);
+    if (!game.botMessages) return;
+    for (const bot of s.players.filter(p => p.bot)) {
+      const key = bot.id + s.g.phase + s.g.ri;
+      if (this.botDone.has(key)) continue;
+      const messages = game.botMessages(s.g, s.players, bot);
+      if (!messages.length) continue;
+      this.botDone.add(key);
+      setTimeout(async () => {
+        const current = this.s;
+        if (!current || current.status !== "playing" || key !== bot.id + current.g.phase + current.g.ri) return;
+        const config = game.validateConfig(current.settings);
+        for (const message of messages) {
+          game.handle(current.g, current.players, config, { role: "player", id: bot.id }, message, Date.now());
+        }
+        await this.save();
+        this.broadcast();
+        this.bots();
+      }, game.botDelay?.() || 2000);
+    }
+  }
+
+}
