@@ -48,6 +48,22 @@ function draw(){
   if(v.status==="lobby")lobby();else play();
   tickTimers();music();
 }
+function campaignSetup(){
+  const card=el("div","","card ctl");
+  card.append(el("b","Optional campaign"),el("div","Turn this game into the first game of a campaign.","small"));
+  const length=el("select");
+  [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"]].forEach(([value,label])=>{
+    const option=el("option",label);option.value=value;length.append(option);
+  });
+  const repeatLabel=el("label");
+  const repeat=el("input");repeat.type="checkbox";repeat.checked=true;
+  repeatLabel.append(repeat,document.createTextNode(" Allow games to repeat"));
+  const start=el("button","Start as campaign","alt");
+  start.disabled=!v.players.length;
+  start.onclick=()=>api.send({type:"campaignStart",length:Number(length.value),allowRepeats:repeat.checked,preferVariety:true});
+  card.append(length,repeatLabel,start);
+  return card;
+}
 function lobby(){
   app.className="wide";
   const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
@@ -75,7 +91,10 @@ function lobby(){
   });
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  right.append(chips,bot,card,b);\n  if(!v.campaign)right.append(campaignSetup);\n  if(v.campaign)right.append(campaignPanel());\n  right.append(playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
+  right.append(chips,bot,card,b);
+  if(!v.campaign)right.append(campaignSetup());
+  if(v.campaign)right.append(campaignPanel());
+  right.append(playLink(),el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
   right.append(mb);wrap.append(left,right);app.append(wrap);
 }
 function campaignPanel(){
