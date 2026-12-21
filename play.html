@@ -57,10 +57,24 @@ function hostCard(){
   card.append(el("div",g.secret?"Your secret is saved \u2713":"You have not written your secret yet","small"),ws,hbtn("Add a bot (for testing)","addbot","alt"),start);
   return card;
 }
+function testGameHostCard(){
+  const card=el("div","","card");
+  card.append(el("b","Host controls"),el("div","Contract test game — configure the target and start when everyone has joined.","small"));
+  view.game.settings.forEach(d=>{
+    const val=view.settings[d.key],row=el("div","","set"),down=el("button","-","alt"),up=el("button","+","alt");
+    down.onclick=()=>hsend({type:"setting",key:d.key,value:val-d.step});
+    up.onclick=()=>hsend({type:"setting",key:d.key,value:val+d.step});
+    row.append(el("span",d.label),down,el("b",String(val)),up);card.append(row);
+  });
+  const start=hbtn("Start test game","start");start.disabled=!view.players.length;
+  card.append(start);
+  return card;
+}
 function hostExtras(){
   if(!HT||!view)return;
   const g=view.g;
   if(g.phase==="lobby"){
+    if(view.game.id==="contract-check"){app.append(testGameHostCard());return}
     if(hview==="setup")app.append(hostCard());
     else{const b=el("button","Back to host setup","alt");b.onclick=()=>{hview="setup";draw()};app.append(b)}
     return;
