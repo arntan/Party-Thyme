@@ -84,3 +84,27 @@ test("game catalogue registers the dummy module without changing platform routin
   assert.equal(getGame("inconvenient-truths"), truths);
   assert.ok(listGames().some(game => game.id === "inconvenient-truths"));
 });
+
+
+test("next-game selection respects variety and repeat preferences", () => {
+  const catalogue = [
+    { id: "a", name: "A" },
+    { id: "b", name: "B" }
+  ];
+  const c = campaign.createCampaign({
+    id: "c1", length: 4,
+    preferences: { allowRepeats: false, preferVariety: true }
+  });
+  c.status = "active";
+  c.history.push({ gameId: "a" });
+  assert.equal(campaign.proposeNextGame(c, catalogue).id, "b");
+  assert.equal(campaign.proposeNextGame(c, catalogue, { overrideGameId: "a" }).id, "a");
+  assert.equal(campaign.proposeNextGame(c, catalogue, { overrideGameId: "missing" }), null);
+});
+
+test("campaign stops proposing games when its configured length is reached", () => {
+  const c = campaign.createCampaign({ id: "c1", length: 1 });
+  c.status = "active";
+  c.history.push({ gameId: "a" });
+  assert.equal(campaign.proposeNextGame(c, [{ id: "a" }]), null);
+});
