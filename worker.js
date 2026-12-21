@@ -244,6 +244,10 @@ export class Room extends DurableObject {
       }
     } else if (host && m.type === "endCampaign" && s.campaign?.status === "active") {
       s.campaign.status = "ended";
+    } else if (host && m.type === "again" && s.campaign?.status === "active") {
+      // A completed campaign game is immutable: replaying it would invalidate the
+      // campaign history and could award points twice. The host must advance instead.
+      err = "This game is part of an active campaign. Use Next Game to continue.";
     } else if (host && m.type === "again" && gameFor(s.gameId).getResults(s.g, s.players) && !s.campaign) {
       gameFor(s.gameId).reset(s.g);
       s.status = "lobby";
