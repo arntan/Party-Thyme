@@ -109,6 +109,24 @@ function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
   app.replaceChildren(header(me));
+  if(view.campaign){
+    const card=el("div","","card");
+    card.append(el("b","Campaign standings"),el("div","Game "+Math.min(view.campaign.currentGame+1,view.campaign.length)+" of "+view.campaign.length,"small"));
+    (view.campaign.standings||[]).forEach(row=>card.append(el("div",row.rank+". "+row.name+" — "+row.points+" points","small")));
+    if(view.campaign.history?.length){
+      const details=document.createElement("details"),summary=document.createElement("summary");
+      summary.textContent="Game history ("+view.campaign.history.length+")";details.append(summary);
+      view.campaign.history.forEach(entry=>{
+        details.append(el("div",entry.sequence+". "+entry.gameName,"small"));
+        entry.results.forEach(result=>{
+          const player=(view.campaign.standings||[]).find(x=>x.playerId===result.playerId);
+          details.append(el("div","  #"+result.place+" "+(player?.name||"Player")+" — "+result.gamePoints+" Game Points","small"));
+        });
+      });
+      card.append(details);
+    }
+    app.append(card);
+  }
   if(g.deadline)app.append(timerEl());
   ta.maxLength=view.settings.maxChars;
   if(view.status==="lobby"){if(HT&&hview==="setup")return;app.append(el("h2","Write your secret"));secretBox();return}
