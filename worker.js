@@ -234,7 +234,10 @@ export class Room extends DurableObject {
       s.settings = { ...(s.settings || defaults(game)), [def.key]: Math.min(def.max, Math.max(def.min, val)) };
     } else if (host && m.type === "nextGame" && s.campaign?.status === "active" && gameFor(s.gameId).getResults(s.g, s.players)) {
       const requestedGameId = typeof m.gameId === "string" && m.gameId ? m.gameId : s.campaign.proposedGameId;
-      const next = requestedGameId ? publicGames.find(game => game.id === requestedGameId) || null : null;
+      if (m.gameId && !publicGames.some(game => game.id === m.gameId)) {
+        err = "That game is not available in this campaign.";
+      } else {
+        const next = requestedGameId ? publicGames.find(game => game.id === requestedGameId) || null : null;
       if (!next) {
         s.campaign.status = "completed";
       } else {
@@ -245,6 +248,7 @@ export class Room extends DurableObject {
         s.status = "lobby";
         s.campaignGameRecorded = false;
         this.botDone.clear();
+      }
       }
     } else if (host && m.type === "endCampaign" && s.campaign?.status === "active") {
       s.campaign.status = "ended";
