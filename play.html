@@ -31,72 +31,6 @@ const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-play
 });
 // If this device created the room, it is the host: it plays like everyone else, with extra controls.
 const HT=store.get("pt-host-"+code);
-const hapi=HT?connect(code,()=>({type:"hello",role:"host",token:HT}),()=>{}):null;
-const hsend=o=>{if(hapi)hapi.send(o)};
-const hbtn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>hsend({type:t});return b};
-function hostCard(){
-  const g=view.g,card=el("div","","card"),cv=el("canvas"),w=el("div"),url=location.origin+"/j/"+code;
-  w.style.textAlign="center";w.append(cv,el("div",code,"code"));
-  if(!drawQR(cv,url)){cv.remove();w.prepend(el("div",url,"small"))}
-  card.append(el("div","You are the host. Friends scan this or enter the room code.","small"),w,el("div","Players ("+view.players.length+"), a tick means ready","small"));
-  const chips=el("div","","chips");
-  view.players.forEach(q=>{
-    const s=el("span",q.name+(q.bot?" \u{1F916}":"")+(g.ready.includes(q.id)?" \u2713":""),q.online?"":"off");
-    const x=el("b","x");x.setAttribute("aria-label","Remove "+q.name);x.onclick=()=>hsend({type:"kick",id:q.id});
-    s.append(x);chips.append(s);
-  });
-  card.append(chips,el("div","Game settings","small"));
-  view.game.settings.forEach(d=>{
-    const val=view.settings[d.key],row=el("div","","set"),dn=el("button","-","alt"),up=el("button","+","alt");
-    dn.setAttribute("aria-label","Decrease "+d.label);up.setAttribute("aria-label","Increase "+d.label);
-    dn.onclick=()=>hsend({type:"setting",key:d.key,value:val-d.step});up.onclick=()=>hsend({type:"setting",key:d.key,value:val+d.step});
-    row.append(el("span",d.label),dn,el("b",String(val)),up);card.append(row);
-  });
-  const start=hbtn("Start game","start");start.disabled=!view.players.length;
-  const ws=el("button","Write my secret","alt");ws.onclick=()=>{hview="secret";draw()};
-  card.append(el("div",g.secret?"Your secret is saved \u2713":"You have not written your secret yet","small"),ws,hbtn("Add a bot (for testing)","addbot","alt"),start);
-  return card;
-}
-function testGameHostCard(){
-  const card=el("div","","card");
-  card.append(el("b","Host controls"),el("div","Contract test game — configure the target and start when everyone has joined.","small"));
-  view.game.settings.forEach(d=>{
-    const val=view.settings[d.key],row=el("div","","set"),down=el("button","-","alt"),up=el("button","+","alt");
-    down.onclick=()=>hsend({type:"setting",key:d.key,value:val-d.step});
-    up.onclick=()=>hsend({type:"setting",key:d.key,value:val+d.step});
-    row.append(el("span",d.label),down,el("b",String(val)),up);card.append(row);
-  });
-  const start=hbtn("Start test game","start");start.disabled=!view.players.length;
-  card.append(start);
-  return card;
-}
-function hostCampaignSetup(){
-  const card=el("div","","card");
-  card.append(el("b","Start a campaign"),el("div","Choose how many games to play. Press Start campaign, then Start game. The current game counts as Game 1.","small"));
-  const length=el("select");
-  [["3","Quick — 3 games"],["5","Standard — 5 games"],["7","Extended — 7 games"],["10","Marathon — 10 games"],["custom","Custom length"]].forEach(([value,label])=>{const o=el("option",label);o.value=value;length.append(o)});
-  const custom=el("input");custom.type="number";custom.min="1";custom.max="50";custom.step="1";custom.value="5";custom.placeholder="Number of games (1–50)";custom.style.display="none";
-  length.onchange=()=>{custom.style.display=length.value==="custom"?"block":"none"};
-  const repeatLabel=el("label"),repeat=el("input");repeat.type="checkbox";repeat.checked=true;repeatLabel.append(repeat,document.createTextNode(" Allow games to repeat"));
-  const start=el("button","Start campaign","alt");start.disabled=!view.players.length;
-  start.onclick=()=>{const n=length.value==="custom"?Number(custom.value):Number(length.value);if(!Number.isInteger(n)||n<1||n>50){custom.focus();return}hsend({type:"campaignStart",length:n,allowRepeats:repeat.checked,preferVariety:true})};
-  card.append(length,custom,repeatLabel,start);return card;
-}
-function hostExtras(){
-  if(!HT||!view)return;
-  const g=view.g;
-  if(g.phase==="lobby"){
-    if(view.game.ui?.player?.kind==="scoreboard")app.append(testGameHostCard());
-    else if(hview==="setup")app.append(hostCard());
-    else{const b=el("button","Back to host setup","alt");b.onclick=()=>{hview="setup";draw()};app.append(b)}
-    if(!view.campaign)app.append(hostCampaignSetup());
-    return;
-  }
-  const bar=el("div","","hbar");
-  if(g.phase==="final")bar.append(hbtn("Play again","again"),hbtn("Back to lobby","lobby","alt"));
-  else bar.append(hbtn("Skip","next","alt"),holdBtn("Hold to end game",()=>hsend({type:"end"})));
-  app.append(bar);
-}
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function nameForm(msg){
   const i=el("input");i.maxLength=16;i.placeholder="Your nickname";i.value=nick||store.get("pt-nick")||"";i.setAttribute("aria-label","Your nickname");
@@ -133,7 +67,7 @@ function secretBox(){
 }
 function testGamePlayer(me){
   if(view.campaign){
-    const campaignCard=el("div","","card");
+    const campaignCard=el("div","","platform-panel");
     campaignCard.append(el("b","Campaign standings"));
     (view.campaign.standings||[]).forEach(p=>campaignCard.append(el("div",p.rank+". "+p.name+" — "+p.points+" points","small")));
     app.append(campaignCard);
@@ -153,14 +87,14 @@ function testGamePlayer(me){
     app.append(el("p","The host can start another game from the host screen.","small"));
   }
 }
-function draw(){draw0();ensurePlayerBack();tickTimers()}
+function draw(){draw0();tickTimers()}
 function draw0(){
   const g=view.g,me=view.players.find(p=>p.id===view.you),subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
   const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
   app.replaceChildren(header(me));
   if(view.game.id==="contract-check"){testGamePlayer(me);return}
   if(view.campaign){
-    const card=el("div","","card");
+    const card=el("div","","platform-panel");
     card.append(el("b","Campaign standings"),el("div","Game "+Math.min(view.campaign.currentGame+1,view.campaign.length)+" of "+view.campaign.length,"small"));
     (view.campaign.standings||[]).forEach(row=>card.append(el("div",row.rank+". "+row.name+" — "+row.points+" points","small")));
     if(view.campaign.history?.length){
@@ -203,9 +137,11 @@ function draw0(){
       el("div","Extra points: "+(subj?"+200":"+100")+" for each correct author, plus a speed bonus.","note"));
     const used=new Set(Object.values(g.assign));
     g.st.forEach(x=>{
-      const c=el("div","","card"),w=g.assign[x.id],real=g.vote===x.id;c.dataset.sid=x.id;c.append(el("b",x.text));
-      if(!subj){const r=el("button",real?"\u2713 Real":"Real?",real?"mini":"alt mini");r.onclick=e=>{e.stopPropagation();send({type:"vote",sid:x.id})};c.append(r)}
-      if(!real)c.append(el("div",w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here","small"));
+      const c=el("div","","card guess"),w=g.assign[x.id],real=g.vote===x.id;c.dataset.sid=x.id;
+      const row=el("div","","row");
+      row.append(el("div",real?"Your pick for the real secret":(w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here"),"small"));
+      if(!subj){const r=el("button",real?"\u2713 Real":"Real?",real?"mini":"alt mini");r.onclick=e=>{e.stopPropagation();send({type:"vote",sid:x.id})};row.append(r)}
+      c.append(el("div",x.text,"stmt"),row);
       c.onclick=()=>{if(real)return;if(sel){send({type:"match",sid:x.id,who:sel});sel=null}else if(w)send({type:"match",sid:x.id,who:null})};
       app.append(c);
     });
@@ -220,23 +156,13 @@ function draw0(){
     app.append(el("p","Your score: "+myScore),board(g.scores),el("div","Next round starts automatically.","small"));
   }
 }
-function ensurePlayerBack(){
-  const existing=document.getElementById("platformBack");
-  // The back arrow is only for the pre-game lobby. Never show an exit control
-  // while a game is in progress or on its results screen.
-  if(view?.status!=="lobby"){existing?.remove();return}
-  if(existing)return;
-  const back=el("button","‹","platform-back");back.id="platformBack";back.setAttribute("aria-label","Back to game selection");
-  back.onclick=()=>{location.href="/"};
-  document.body.append(back);
-}
 function header(me){
-  const row=el("div","","hrow");row.append(el("span","Room "+code+(me?"  |  "+me.name:""),"small"));
+  const row=el("div","","navrow");
+  if(view&&view.status==="lobby"){const back=el("button","\u2039","back");back.setAttribute("aria-label","Back to game selection");back.onclick=()=>{location.href="/"};row.append(back)}
+  row.append(el("div","Room "+code+(me?"  |  "+me.name:""),"small navtext"));
   let b=null;
-  if(HT){
-    b=el("a","Host controls","btn hb");b.style.setProperty("background","#3B2A5C","important");b.style.setProperty("color","#FFF7E8","important");b.style.setProperty("border","1px solid #655184","important");
-    b.href="/host/"+code;
-  }else if(window.top===window){b=el("button","TV view","alt hb");b.onclick=showTV}
+  if(HT){b=el("a","Host controls","btn alt hb");b.href="/host/"+code}
+  else if(window.top===window){b=el("button","TV view","alt hb");b.onclick=showTV}
   if(b)row.append(b);
   return row;
 }

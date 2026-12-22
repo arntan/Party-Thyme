@@ -4,6 +4,7 @@ import gamesPage from "./games.html";
 import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
+import platformTheme from "./platform/theme.html";
 import { getGame, listGames } from "./games/registry.js";
 import { LENGTH_PRESETS, createCampaign, standings, proposeNextGame, addParticipant, recordCompletedGame } from "./platform/campaign.js";
 
@@ -60,7 +61,7 @@ async function serveMusic(req, env, name) {
 }
 
 const html = (page) =>
-  new Response(page.replace("<!--COMMON-->", common).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
+  new Response(page.replace("<!--COMMON-->", () => common + platformTheme).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 const json = (o, status = 200) =>
