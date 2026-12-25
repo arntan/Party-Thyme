@@ -18,12 +18,11 @@ const app=$("#app");
 const MUS={on:false,vol:.6},A=new Audio();A.preload="auto";
 A.onerror=()=>{cur=null;MUS.on=false;mb.textContent="Music: file error "+(A.error?A.error.code:"?")};
 let cur=null,fadeId=0;
-const trackFor=p=>({intro:"play",fakes:"play",guess:"play",reveal:"reveal",final:"final"}[p]||"lobby");
 function fade(to,ms,end){clearInterval(fadeId);const from=A.volume;let i=0;fadeId=setInterval(()=>{i++;try{A.volume=from+(to-from)*i/8}catch(e){}if(i>=8){clearInterval(fadeId);if(end)end()}},ms/8)}
 function music(){
   if(!MUS.on){if(cur){cur=null;fade(0,300,()=>A.pause())}return}
   if(!v)return;
-  const t=trackFor(v.g.phase);if(t===cur)return;
+  const ui=GameUI[v.game.id],t=(ui&&ui.track?ui.track(v.g.phase):"lobby");if(t===cur)return;
   cur=t;
   const go=()=>{
     if(cur!==t)return;
@@ -45,7 +44,7 @@ const btn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>api.send({type:t});re
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function draw(){
   app.replaceChildren();
-  if(v.status==="lobby")lobby();else play();
+  if(v.status==="lobby")lobby();else{const ui=GameUI[v.game.id];if(ui&&ui.hostScreen)ui.hostScreen();else app.replaceChildren(el("h2","This game has no host screen."))}
   tickTimers();music();
 }
 function campaignSetup(){
@@ -70,18 +69,18 @@ function campaignSetup(){
   const box=el("div","","platform-panel ctl");box.append(el("div","Campaign mode (optional)","small"),trigger);return box;
 }
 function lobby(){
-  if(v.game.ui?.host?.kind==="scoreboard"){testGameLobby();return}
   app.className="wide";
+  const ui=GameUI[v.game.id]||{};
   const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div"),url=location.origin+"/j/"+code,cv=el("canvas");
   left.append(cv,el("div",code,"code"));
   if(!drawQR(cv,url)){cv.remove();left.prepend(el("div",url,"small"))}
   right.append(
     el("h2","Scan to join, or go to "+location.host+" and enter the code"),
     el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players"),
-    el("p","Everyone writes a true secret about themselves on their phone. A tick means they are ready.","small"));
+    el("p",v.game.blurb||"","small"));
   const chips=el("div","","chips");
   v.players.forEach(p=>{
-    const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(v.g.ready.includes(p.id)?" \u2713":""),p.online?"":"off");
+    const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(ui.isReady&&ui.isReady(v,p)?" \u2713":""),p.online?"":"off");
     const x=el("b","x");x.setAttribute("aria-label","Remove "+p.name);x.onclick=()=>api.send({type:"kick",id:p.id});
     s.append(x);chips.append(s);
   });
@@ -98,36 +97,13 @@ function lobby(){
   const b=el("button",v.players.length?"Start game":"Waiting for players");
   b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
   right.append(chips,bot,card,b);
-  if(!v.campaign)right.append(campaignSetup());
-  if(v.campaign)right.append(campaignPanel());
-  right.append(el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"));
-  right.append(mb);wrap.append(left,right);app.append(navRow("/j/"+code,"Party Thyme  |  "+v.game.name),wrap);
-}
-function testGameLobby(){
-  app.className="wide";
-  const wrap=el("div","","lobby"),left=el("div","","left"),right=el("div");
-  left.append(el("div",v.code,"code"));
-  right.append(el("h2","Contract test game"),el("p","Players score points by tapping +1 on their phones. First to the target wins.","small"));
-  const chips=el("div","","chips");
-  v.players.forEach(p=>{const chip=el("span",p.name+(p.online?"":" (offline)"),p.online?"":"off");chips.append(chip)});
-  right.append(chips);
-  const settings=el("div","","card ctl");settings.append(el("b","Game settings"));
-  v.game.settings.forEach(d=>{
-    const val=v.settings[d.key],row=el("div","","set"),down=el("button","-","alt"),up=el("button","+","alt");
-    down.onclick=()=>api.send({type:"setting",key:d.key,value:val-d.step});
-    up.onclick=()=>api.send({type:"setting",key:d.key,value:val+d.step});
-    row.append(el("span",d.label),down,el("b",String(val)),up);settings.append(row);
-  });
-  right.append(settings);
-  const start=el("button","Start test game");start.disabled=!v.players.length;start.onclick=()=>api.send({type:"start"});
-  right.append(start);
-  if(!v.campaign)right.append(campaignSetup());
-  if(v.campaign)right.append(campaignPanel());
-  right.append(playLink(),mb);wrap.append(left,right);app.append(navRow("/j/"+code,"Party Thyme  |  "+v.game.name),wrap);
+  right.append(v.campaign?campaignPanel():campaignSetup());
+  right.append(el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"),playLink(),mb);
+  wrap.append(left,right);app.append(navRow("/j/"+code,"Party Thyme  |  "+v.game.name),wrap);
 }
 function campaignPanel(){
   const c=v.campaign,card=el("div","","platform-panel ctl");
-  card.append(el("b","Campaign standings"),el("div","Game "+Math.min(c.currentGame+1,c.length)+" of "+c.length,"small"));
+  card.append(el("b","Campaign standings"),el("div",campaignLabel(c),"small"));
   (c.standings||[]).forEach(p=>card.append(el("div",p.rank+". "+p.name+" — "+p.points+" points ("+p.gamesPlayed+" played)","small")));
   if(c.status==="active"&&v.g.phase==="final"){
     const choices=el("select");
@@ -146,65 +122,6 @@ function campaignPanel(){
   return card;
 }
 function playLink(){const a=el("a","Open player screen","btn alt ctl");a.href="/j/"+code;return a}
-function exitLink(){return null}
-function testGameScreen(){
-  app.className="stage";
-  const g=v.g,top=el("div","","top"),body=el("div","","body one"),bar=el("div","","ctlbar");
-  top.append(el("div","","small"),el("h2",g.phase==="final"?"Test game results":"Contract test game"));
-  const board=el("div","","card");
-  (g.scores||[]).slice().sort((a,b)=>b.score-a.score).forEach((p,i)=>board.append(el("div",(i+1)+". "+p.name+" — "+p.score+" points")));
-  body.append(board);
-  if(g.phase==="final"){
-    if(!v.campaign)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"));
-  }else{
-    bar.append(holdBtn("Hold to end game",()=>api.send({type:"end"})));
-  }
-  if(v.campaign)body.append(campaignPanel());
-  const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
-}
-function stmt(x,rev){
-  const c=el("div","","card");
-  c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
-  if(rev)c.append(el("div",x.truth?"Picked by: "+(x.voters.join(", ")||"nobody"):"Written by "+x.by+(x.voters.length?" - fooled: "+x.voters.join(", "):""),"small"));
-  return c;
-}
-// Game screens: laid out to fit one 16:9 screen with no scrolling.
-function play(){
-  if(v.game.id==="contract-check"){testGameScreen();return}
-  app.className="stage";
-  const g=v.g,sub=g.subject&&g.subject.name,fin=g.phase==="final";
-  const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,guess:"Find the real secret, then match the authors",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
-  const top=el("div","","top"),l=el("div");
-  l.append(el("div",fin?"Party Thyme  |  Room "+code:"Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"),el("h2",title));
-  top.append(l);if(g.deadline)top.append(timerEl());
-  const body=el("div","","body"),side=el("aside","","side"),stm=el("div","","stmts");
-  if(fin){
-    if(v.campaign){const left=el("div");left.append(podium(g.scores),board(g.scores));body.append(left,campaignPanel())}
-    else body.append(podium(g.scores),board(g.scores));
-  }
-  else if(g.phase==="intro"||g.phase==="fakes"){
-    body.className="body one";const h=el("div","","hero");
-    if(g.phase==="intro")h.append(el("div","Everyone else: get ready to write a fake secret about "+sub));
-    else h.append(el("div",g.done+" / "+g.need,"big"),el("div","fake secrets submitted"));
-    body.append(h);
-  }else{
-    if(g.phase==="reveal"){
-      g.st.forEach(x=>stm.append(stmt(x,true)));
-      if(g.d.length)side.append(el("div","Points this round","small"),board(g.d.map(x=>({name:x.name,score:"+"+x.d}))));
-      side.append(el("div","Scores","small"),board(g.scores),el("div","Next round starts automatically","small"));
-    }else{
-      g.st.forEach(x=>stm.append(stmt(x)));
-      side.append(el("div","Extra points for matching authors: +100 each (+200 for "+sub+"), plus a speed bonus","note"));
-      side.append(el("div","Locked in","small"),el("div",g.done+" / "+g.scores.length,"big"),el("div","Scores","small"),board(g.scores));
-    }
-    body.append(stm,side);
-  }
-  const bar=el("div","","ctlbar");
-  if(fin){if(!v.campaign)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"))}
-  else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
-  
-  const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
-}
 </script>
 </body>
 </html>

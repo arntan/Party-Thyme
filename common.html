@@ -27,7 +27,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .set span{flex:1}
 .set button{width:56px;margin:0;padding:10px}
 .set b{min-width:3.5ch;text-align:center}
-textarea{display:block;width:100%;font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;margin:0 0 12px;background:#fffaf1;color:#24362A;resize:none}
 .board{list-style:none;padding:0;margin:14px auto;max-width:520px;text-align:left}
 .board li{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:2px solid #ffffff22}
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:20px 0}
@@ -50,7 +49,6 @@ main.wide .secs{font-size:5rem}
 @media (prefers-reduced-motion:reduce){.tm.crit .secs{animation:none}}
 .tv button,.tv .ctl,.tv .chips b,.tv .ctlbar{display:none!important}
 .chips span{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.over{outline:3px dashed var(--y);outline-offset:2px}
 .note{background:#ffffff14;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:.9rem}
 main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:1.4vh;text-align:left;font-size:clamp(11px,2.7vh,22px);padding:max(1.6vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.6vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
 .stage h2{font-size:1.7em;margin:0;line-height:1.15}
@@ -61,10 +59,8 @@ main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction
 .stage .bar{height:.7em;margin-top:.3em}
 .stage .body{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:2vw}
 .stage .body.one{grid-template-columns:1fr}
-.stage .stmts{display:grid;grid-auto-rows:1fr;gap:1.2vh;min-height:0;overflow:auto}
 .stage .card{margin:0;padding:.5em .9em;display:flex;flex-direction:column;justify-content:center}
 .stage .side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1vh;text-align:center}
-.stage .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.4em;gap:.4em}
 .stage .big{font-size:2.4em;font-weight:900;color:var(--y);line-height:1}
 .stage .note{font-size:.85em;margin:0}
 .stage .board{max-width:none;margin:0;width:100%}
@@ -92,15 +88,11 @@ button.hold.holding::after{width:100%;transition:width var(--ms) linear}
 .navrow .navtext{flex:1;min-width:0}
 .navrow h1{margin:0}
 .back{flex:none;display:inline-flex!important;align-items:center;justify-content:center;width:44px!important;height:44px;padding:0!important;margin:0!important;border-radius:50%;background:#ffffff22;color:inherit;border:1px solid #ffffff55;font-size:28px;line-height:1;text-decoration:none;cursor:pointer}
-/* Guess cards in Inconvenient Truths: text on top, status and the Real? button on their own row underneath. */
-.guess{display:flex;flex-direction:column;gap:8px}
-.guess .stmt{font-weight:800;overflow-wrap:anywhere}
-.guess .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.guess .row .small{flex:1;min-width:0}
-.guess .row .mini{margin:0!important;flex:none}
 .stage .platform-panel{margin:0;overflow:auto;font-size:.9em;align-self:start}
 </style>
 <script>
+// Games register their own screens here: GameUI[gameId]={hostScreen(),player(me,key),track(phase),stateKey(m),keepFocus(),isReady(v,p)}.
+const GameUI={};
 const $=s=>document.querySelector(s);
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -152,6 +144,13 @@ function holdBtn(label,done,ms){
   b.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();start()}};
   b.onkeyup=stop;
   return b;
+}
+// Campaign progress label: completed games count while a game is running or has just finished.
+function campaignLabel(c){
+  if(c.status==="completed")return "Campaign complete: "+c.length+" games played";
+  const done=c.history.length;
+  if(c.gameComplete)return "Game "+done+" of "+c.length+" finished";
+  return c.inGame?"Game "+(done+1)+" of "+c.length:"Next up: game "+(done+1)+" of "+c.length;
 }
 // Header row with an in-flow back button; the text sits to its right.
 function navRow(href,text){

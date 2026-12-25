@@ -39,3 +39,15 @@ Wrangler runs the Worker and its Durable Object locally; no Cloudflare deploymen
 ## Current scope
 
 The campaign/game-boundary work is on the `feature/platform-game-boundary-campaign` branch. It is not merged into `main` and this repository branch has not been deployed. The `Contract Check` game is a small second implementation used to exercise the game contract; it is not intended as a finished party game.
+
+## Adding a game
+
+1. Write the game module in `games/<id>.js` (see `games/contract.js` for what it must export).
+2. Write its screens in `games/<id>.ui.html`: a `<style>` scoped to the game and a script that sets `GameUI["<id>"] = { hostScreen(), player(me, key), track(phase) }`.
+3. Register it in `games/registry.js` and import its `.ui.html` in `games/ui-registry.js`.
+
+The platform files (`host.html`, `play.html`, `common.html`, `worker.js`) must not name any game; `tests/game-boundary.test.js` enforces this.
+
+## Browser smoke test
+
+With `npx wrangler dev --port 8799` running, run `node e2e/smoke.mjs` (needs Playwright). It plays a 3-game campaign across both games and checks themes, ranks and labels.

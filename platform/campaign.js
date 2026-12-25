@@ -76,10 +76,12 @@ export function recordCompletedGame(campaign, { gameId, gameName, results, confi
 }
 
 export function standings(campaign) {
-  return Object.entries(campaign.participants)
+  const rows = Object.entries(campaign.participants)
     .map(([playerId, p]) => ({ playerId, name: p.name, points: p.total, gamesPlayed: p.gamesPlayed, gamesRemaining: Math.max(0, campaign.length - p.gamesPlayed), adjustments: p.adjustments }))
-    .sort((a,b) => b.points - a.points || a.name.localeCompare(b.name))
-    .map((p,i,all) => ({ ...p, rank: i && p.points === all[i-1].points ? all[i-1].rank : i+1 }));
+    .sort((a,b) => b.points - a.points || a.name.localeCompare(b.name));
+  // Players on equal points share a rank (1, 2, 2, 4).
+  rows.forEach((row, i) => { row.rank = i && row.points === rows[i-1].points ? rows[i-1].rank : i + 1; });
+  return rows;
 }
 
 export function proposeNextGame(campaign, catalogue, { overrideGameId = null } = {}) {

@@ -124,3 +124,9 @@ test("contract test game supports host end and replay controls", () => {
   assert.equal(state.phase, "lobby");
   assert.deepEqual(state.scores, {});
 });
+
+test("standings give tied players the same rank and never leave a rank undefined", () => {
+  const c = campaign.createCampaign({ id: "t", length: 3 }, [{id:"a",name:"Ann"},{id:"b",name:"Ben"},{id:"c",name:"Cat"},{id:"d",name:"Dee"}]);
+  c.participants.a.total = 300; c.participants.b.total = 200; c.participants.c.total = 200; c.participants.d.total = 100;
+  assert.deepEqual(campaign.standings(c).map(r => r.rank), [1, 2, 2, 4]);
+});

@@ -1,0 +1,6 @@
+// Browser screens for every registered game, injected into the host and player pages.
+// To add a game's screens: import its .ui.html here (one line) and register the game in registry.js.
+import inconvenientTruths from "./inconvenient-truths.ui.html";
+import contractCheck from "./test-game.ui.html";
+
+export default [inconvenientTruths, contractCheck].join("\n");

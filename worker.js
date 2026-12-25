@@ -5,6 +5,7 @@ import hostPage from "./host.html";
 import playPage from "./play.html";
 import common from "./common.html";
 import platformTheme from "./platform/theme.html";
+import gameScreens from "./games/ui-registry.js";
 import { getGame, listGames } from "./games/registry.js";
 import { LENGTH_PRESETS, createCampaign, standings, proposeNextGame, addParticipant, recordCompletedGame } from "./platform/campaign.js";
 
@@ -61,7 +62,7 @@ async function serveMusic(req, env, name) {
 }
 
 const html = (page) =>
-  new Response(page.replace("<!--COMMON-->", () => common + platformTheme).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
+  new Response(page.replace("<!--COMMON-->", () => common + platformTheme + gameScreens).replace("initial-scale=1", "initial-scale=1,viewport-fit=cover"), {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 const json = (o, status = 200) =>
@@ -189,7 +190,7 @@ export class Room extends DurableObject {
       you: me.id || null,
       code: s.code,
       status: s.status,
-      game: { id: game.id, name: game.name, settings: game.settings, ui: game.ui },
+      game: { id: game.id, name: game.name, blurb: game.blurb || "", settings: game.settings, ui: game.ui },
       settings: s.settings || defaults(game),
       now: Date.now(),
       g: gameFor(s.gameId).view(s.g, s.players, me),
@@ -197,6 +198,7 @@ export class Room extends DurableObject {
       campaign: s.campaign ? {
         status: s.campaign.status, length: s.campaign.length,
         currentGame: s.campaign.currentGame, history: s.campaign.history,
+        gameComplete: !!s.campaignGameRecorded, inGame: s.status === "playing" && !s.campaignGameRecorded,
         standings: standings(s.campaign), preferences: s.campaign.preferences,
         nextGame: s.campaign.status === "active" ? (s.campaign.proposedGameId || null) : null,
         gameCatalogue: publicGames.map(({ id, name }) => ({ id, name }))
