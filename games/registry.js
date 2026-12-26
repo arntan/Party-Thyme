@@ -3,14 +3,15 @@
 import * as inconvenientTruths from "./inconvenient-truths.js";
 import * as contractCheck from "./test-game.js";
 import * as telephonePictionary from "./telephone-pictionary.js";
+import * as mostLikelyTo from "./most-likely-to.js";
 import { validateGameModule } from "./contract.js";
 
-const modules = [inconvenientTruths, contractCheck, telephonePictionary];
+const modules = [inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo];
 for (const game of modules) validateGameModule(game);
 
 const byId = new Map(modules.map(game => [game.manifest.id, game]));
 // contract-check is the platform test game: registered (tests use it) but hidden from the launcher.
-const visible = new Set(["inconvenient-truths", "telephone-pictionary"]);
+const visible = new Set(["inconvenient-truths", "telephone-pictionary", "most-likely-to"]);
 
 export function getGame(id) {
   return byId.get(id) || null;

@@ -1,0 +1,17 @@
+export const PROMPTS = [
+  "get lost in their own neighbourhood", "cry at a movie trailer", "survive a zombie apocalypse", "accidentally join a cult",
+  "become famous on the internet", "text the wrong person", "adopt twelve cats", "win a hot dog eating contest",
+  "forget their own birthday", "talk their way out of a speeding ticket", "become a millionaire by accident",
+  "fall asleep at their own party", "get lost in a furniture store", "make friends with a stranger on a plane",
+  "argue with a vending machine", "get married in Las Vegas", "laugh at the worst possible moment",
+  "eat dessert before dinner", "be late to their own wedding", "become a secret agent", "talk to their plants",
+  "run for president", "win a karaoke contest", "try an extreme sport once and regret it", "cheat at board games",
+  "rage-quit a video game", "bring a pet to a fancy restaurant", "get kicked out of a group chat",
+  "cry at a wedding", "buy something they do not need at 3am", "turn out to be a secret superhero",
+  "forget why they walked into a room", "start dancing when nobody asked", "sleep through an earthquake",
+  "invent something ridiculous", "take 400 photos of one meal", "befriend the neighbour's dog before the neighbour",
+  "become a professional gamer", "get stuck in a lift", "carry the messiest bag", "say \"you too\" when the waiter says enjoy your meal",
+  "talk through a whole movie", "win an argument they started for no reason", "survive alone on a desert island",
+  "throw the best party", "set off the smoke alarm while cooking", "accidentally wave at a stranger",
+  "get a strange tattoo", "become a very good chef", "stay up all night watching videos about space",
+];

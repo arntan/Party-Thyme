@@ -1,0 +1,58 @@
+<style>
+/* Most Likely To only: charcoal, mint and coral. */
+html.game-most-likely-to{--bg:#26262b;--ink:#f1faf6;--y:#8ff0c0;--t:#8ff0c0;--p:#e8573f;--b:#3f5b63}
+.mlt-bar{height:.9em;border-radius:99px;background:#ffffff22;overflow:hidden;flex:1;min-width:6em}
+.mlt-bar i{display:block;height:100%;background:var(--t);border-radius:99px}
+.mlt-row{display:flex;align-items:center;gap:.8em;width:100%;text-align:left}
+.mlt-row .nm{flex:0 0 28%;font-weight:800;overflow-wrap:anywhere}
+.mlt-row .ct{flex:0 0 2.5em;text-align:right;font-weight:900}
+.mlt-row.win .nm,.mlt-row.win .ct{color:var(--y)}
+.mlt-row.win .mlt-bar i{background:var(--p)}
+</style>
+<script>
+(function(){
+function tallyView(last){
+  const w=el("div","","pk-col");
+  last.tally.forEach(t=>{
+    const row=el("div","","mlt-row"+(last.winners.includes(t.id)?" win":""));
+    const bar=el("div","","mlt-bar"),i=el("i");i.style.width=(last.max?Math.round(100*t.votes/last.max):0)+"%";bar.append(i);
+    row.append(el("span",(last.winners.includes(t.id)?"\u{1F451} ":"")+t.name,"nm"),bar,el("span",String(t.votes),"ct"));w.append(row);
+  });
+  return w;
+}
+function castList(last){
+  const d=el("div","","small");
+  d.textContent=last.cast.map(c=>c.from+" \u2192 "+c.to).join("   \u2022   ")+(last.nobody.length?"   (no vote: "+last.nobody.join(", ")+")":"");
+  return d;
+}
+const cfg={
+  id:"most-likely-to",name:"Most Likely To",
+  rules:["A prompt appears: Most likely to...","Vote for the player it fits best. You cannot vote for yourself.","100 points for every vote you get, and 100 for voting with the winner."],
+  title:g=>g.phase==="reveal"?"The votes are in":"Vote!",
+  sub:g=>"Round "+(g.ri+1)+" of "+g.rounds,
+  hostBody(g){
+    const w=el("div","","pk-col");
+    if(g.phase==="vote"){w.append(el("div","Most likely to...","small"),PK.big(g.prompt),PK.progress(g));return w}
+    w.append(el("div","Most likely to "+g.last.prompt,"pk-big"),tallyView(g.last),castList(g.last));return w;
+  },
+  playerBody(g,me){
+    const w=el("div","","pk-col");
+    if(g.phase==="vote"){
+      w.append(el("div","Most likely to...","small"),PK.big(g.prompt));
+      if(!g.isPlayer){w.append(PK.note("You are watching this one."),PK.progress(g));return w}
+      w.append(PK.opts(g.options.map(o=>({id:o.id,label:o.name})),{picked:g.mine,onPick:id=>PK.send({type:"vote",id})}));
+      w.append(g.mine?PK.note("Locked in. Waiting for the others..."):el("div","Tap a name to vote","small"));
+      w.append(PK.progress(g));return w;
+    }
+    const L=g.last,top=L.tally.filter(t=>L.winners.includes(t.id));
+    w.append(el("div","Most likely to "+L.prompt,"pk-big"));
+    w.append(el("div",top.length?"\u{1F451} "+top.map(t=>t.name).join(" & ")+" ("+L.max+" vote"+(L.max===1?"":"s")+")":"Nobody voted!","pk-card win"));
+    const mine=L.tally.find(t=>t.id===g.you);
+    if(mine&&mine.votes)w.append(el("div","You got "+mine.votes+" vote"+(mine.votes===1?"":"s")+": +"+mine.votes*100,"pk-pts"));
+    w.append(tallyView(L));
+    return w;
+  },
+};
+GameUI["most-likely-to"]=PK.ui(cfg);
+})();
+</script>
