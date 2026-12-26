@@ -58,5 +58,7 @@ export function wordsMatch(a, b, asAdjective = false) {
   return share(general, fa, fb) || (asAdjective && (viaPreset(fa, fb) || viaPreset(fb, fa)));
 }
 
-// Compare a five-field phrase against the original: one boolean per field.
-export const matchFields = (fields, original) => original.map((o, i) => !!fields?.[i] && wordsMatch(fields[i], o, i === 0));
+// The connector ("a", "the", "her"...) is a free word: it is carried forward locked and never scores.
+export const LOCKED = 3;
+// Compare a five-field phrase against the original: one boolean per field, null for the unscored connector.
+export const matchFields = (fields, original) => original.map((o, i) => (i === LOCKED ? null : !!fields?.[i] && wordsMatch(fields[i], o, i === 0)));

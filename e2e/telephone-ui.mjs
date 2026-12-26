@@ -44,7 +44,7 @@ async function act(p) {
     const key = p.label + kind + (await p.locator("body").innerText()).length;
     if (!shot[p.label + "w" + kind]) { shot[p.label + "w" + kind] = 1; await noScroll(p, kind + " form"); await p.screenshot({ path: `${OUT}/${p.w}x${p.h}-${kind}.png` }); }
     const inputs = p.locator(".tp-form input");
-    if ((await inputs.nth(0).inputValue()) === "") { const w = ["tiny", "cat", "chasing", "a", "mouse"]; for (let i = 0; i < 5; i++) await inputs.nth(i).fill(w[i]); }
+    if ((await inputs.nth(0).inputValue()) === "") { const w = ["tiny", "cat", "chasing", "a", "mouse"]; for (let i = 0; i < 5; i++) { if (await inputs.nth(i).evaluate((e) => e.readOnly)) continue; await inputs.nth(i).fill(w[i]); } }
     await p.locator("button.go").click().catch(() => {});
     seen.add(p.label + " wrote");
   } else if (await p.locator(".tp-tools").count()) {

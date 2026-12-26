@@ -16,36 +16,38 @@ html.game-telephone-pictionary{--bg:#0f2a3d;--ink:#f3f7fa;--y:#ffc857;--t:#35c2b
 .tp-strip span{flex:none;background:#ffffff1c;border-radius:999px;padding:.1em .7em;font-size:.72em;white-space:nowrap}
 .tp-strip .now{background:var(--y);color:#0f2a3d;font-weight:900}.tp-strip .done{opacity:.55}
 .tp-strip .skipped{opacity:.4;text-decoration:line-through}.tp-strip .author{background:var(--t);color:#0f2a3d}
-.tp-form{display:flex;flex-direction:column;gap:.5em}
-.tp-form label{display:flex;flex-direction:column;align-items:stretch;margin:0;font-size:.78em;text-align:left;gap:2px}
-.tp-form .in{display:flex;gap:6px}
-.tp-form input{margin:0;padding:.55em .7em;font-size:1rem;min-width:0;flex:1}
-.tp-form .dice{width:auto;margin:0;padding:.3em .7em;flex:none;font-size:.9rem}
+.tp-form{display:flex;flex-wrap:wrap;gap:.35em .4em;align-items:flex-end;justify-content:center}
+.tp-form label{display:flex;flex-direction:column;margin:0;font-size:.7em;text-align:left;gap:2px;flex:1 1 7em;min-width:0}
+.tp-form label.lock{flex:0 0 5.6em}
+.tp-form .lh{white-space:nowrap;display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:1.7em}
+.tp-form input{margin:0;padding:.5em .4em;font-size:1rem;min-width:0;width:100%;text-align:center}
+.tp-form input[readonly]{background:#ffffff22;color:var(--y);border:2px dashed #ffffff55;font-weight:900}
+.tp-form .dice{width:auto;margin:0;padding:.05em .5em;font-size:.8rem;border-radius:8px;flex:none}
 .tp-form button.go,.tp-tools button.go{margin:0}
 .tp-tools{display:flex;flex-direction:column;gap:.5em}
 .tp-tools .row{display:flex;gap:6px;flex-wrap:wrap}
 .tp-tools button{width:auto;margin:0;padding:.45em .8em;font-size:.85rem;flex:1}
 .tp-tools .sw{flex:none;width:34px;height:34px;padding:0;border-radius:50%;border:3px solid transparent}
 .tp-tools .sw.on,.tp-tools button.on{outline:3px solid var(--y);outline-offset:1px}
-.tp-phrase{display:flex;flex-wrap:wrap;gap:.3em;justify-content:center}
-.tp-phrase span{background:#ffffff1c;border-radius:10px;padding:.2em .6em;font-weight:800}
-.tp-phrase span.ok{background:#2ea36b;color:#fff}.tp-phrase span.miss{background:#ffffff14}
+.tp-phrase{text-align:center;font-weight:800;line-height:1.45}
+.tp-phrase span{border-radius:8px;padding:.05em .3em;color:var(--y)}
+.tp-phrase span.ok{background:#2ea36b;color:#fff}.tp-phrase span.miss{background:#ffffff14;color:var(--ink)}.tp-phrase span.lock{opacity:.6;font-style:italic;color:var(--ink)}
 .tp-phrase.big{font-size:1.5em}
 .tp-card{background:#ffffff14;border-radius:14px;padding:.6em .8em;text-align:center;min-width:0}
 .tp-card small{display:block;opacity:.7;margin-bottom:.2em}
 .tp-prog{display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:.5em;overflow:auto;align-content:start}
 .tp-prog .tp-card{padding:.4em .6em;text-align:left;font-size:.8em}
 .tp-prog .done{opacity:.5}
-.tp-rev{flex:1;min-height:0;display:grid;gap:1.5vw}
-.tp-rev.step{grid-template-columns:1fr 1.5fr}.tp-rev.step.first{grid-template-columns:1fr}
-.tp-rev.sum{grid-template-columns:1.6fr 1fr;grid-template-rows:1fr auto}
-.tp-rev .pane{min-height:0;display:flex;flex-direction:column;gap:.4em;align-items:center;justify-content:center}
-.tp-rev .pair{display:grid;grid-template-columns:1fr 1.4fr;gap:1.5vw;min-height:0}
-.tp-minis{display:flex;gap:.6em;overflow:auto;align-items:flex-end;grid-column:1/-1}
-.tp-mini{flex:none;width:clamp(5em,14vw,9em);text-align:center;font-size:.7em}
-.tp-mini .tp-draw{height:clamp(3.6em,10vw,6.5em);flex:none}
-.tp-side{overflow:auto;display:flex;flex-direction:column;gap:.4em;text-align:left;font-size:.8em}
-.tp-side .g{background:#ffffff12;border-radius:10px;padding:.35em .6em}
+.tp-rev{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6em}
+.tp-film{flex:1;min-height:0;display:grid;gap:.6em;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.tp-card{min-height:0;display:flex;flex-direction:column;gap:.25em;background:#ffffff12;border-radius:14px;padding:.4em .5em;align-items:stretch;justify-content:center}
+.tp-card .tp-by{font-weight:800;opacity:.85;text-align:left;flex:none;font-size:clamp(.62rem,1.7vmin+.15rem,.95rem)}
+.tp-card .tp-draw{flex:1;min-height:0}
+.tp-card .tp-phrase{font-size:clamp(.72rem,2.3vmin+.2rem,1.35rem);flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:0 .3em}
+.tp-card.new{outline:3px solid var(--y);animation:tppop .5s}
+.tp-card.fin{outline:3px solid var(--t)}
+@keyframes tppop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.tp-sum{flex:none;font-size:.8em;text-align:left;display:flex;flex-wrap:wrap;gap:.2em 1em;align-items:baseline}
 .tp-pts{color:var(--y);font-weight:900}
 .tp-ctl{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}
 .tp-ctl .set{padding:2px 0;gap:6px;font-size:.8em}
@@ -58,7 +60,7 @@ main.stage.tp{height:100vh;height:100dvh;min-height:0}
 .tp .navrow{margin:0;min-height:36px}.tp .hb{padding:5px 12px!important}
 .tp-top{display:flex;gap:.6em;align-items:center;flex-wrap:wrap;margin-top:.2em}
 .tp-top button{width:auto;margin:0;padding:.25em .8em;font-size:.75rem}
-@media (max-aspect-ratio:1/1){.tp-body{flex-direction:column}.tp-panel{width:auto;overflow:visible}.tp-draw{min-height:0}.tp-rev.step,.tp-rev.sum{grid-template-columns:1fr}.tp .tp-phrase.big{font-size:1.05em}.tp-panel .tp-tools .sw{width:30px;height:30px}}
+@media (max-aspect-ratio:1/1){.tp-body{flex-direction:column}.tp-panel{width:auto;overflow:visible}.tp-draw{min-height:0}.tp-film{grid-template-columns:repeat(var(--colsP),minmax(0,1fr))}.tp .tp-phrase.big{font-size:1.05em}.tp-panel .tp-tools .sw{width:30px;height:30px}}
 @media (max-height:480px){
   .tp .top .small{display:none}.tp .top h2{margin:0}.tp .secs{font-size:1.7em!important}.tp .navrow .small{font-size:.7rem}
   .tp-panel{width:min(38vw,300px)}.tp-panel .tp-phrase.big{font-size:.95em}
@@ -101,7 +103,7 @@ window.addEventListener("pt-blob",e=>{const m=e.detail;cache[m.id]=m.data;(waiti
 // ---- shared small pieces ----
 function phraseEl(fields,match,big){
   const p=el("div","","tp-phrase"+(big?" big":""));
-  (fields||[]).forEach((w,i)=>p.append(el("span",w,match?(match[i]?"ok":"miss"):"")));
+  (fields||[]).forEach((w,i)=>{if(i)p.append(" ");p.append(el("span",w,match?(match[i]===null?"lock":match[i]?"ok":"miss"):""))});
   return p;
 }
 function stripEl(rows){
@@ -169,54 +171,55 @@ function makePad(){
 
 // ---- writing form (player) ----
 const forms={};
-function makeForm(suggest){
-  const inputs=[],dirty=[],rows=[];
+function makeForm(suggest,lock){
+  const inputs=[],dirty=[];
   const box=el("div","","tp-form");
   LABELS.forEach((l,i)=>{
-    const lab=el("label",l),row=el("div","","in"),inp=el("input");
+    const locked=lock&&i===3,lab=el("label","",locked?"lock":""),head=el("div","","lh"),inp=el("input");
+    head.append(el("span",locked?"\u{1F512} "+"Free word":l));
     inp.maxLength=15;inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label",l);
-    if(suggest)inp.value=suggest[i];
-    inp.oninput=()=>{dirty[i]=true};
-    row.append(inp);
-    if(suggest){const d=el("button","\u{1F3B2}","alt dice");d.type="button";d.setAttribute("aria-label","Another "+l+" suggestion");d.onclick=()=>{dirty[i]=false;api.send({type:"reroll",i})};row.append(d)}
-    lab.append(row);box.append(lab);inputs.push(inp);
+    if(locked){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1;inp.setAttribute("aria-label","Connector (locked)")}
+    else{
+      if(suggest){inp.value=suggest[i];const d=el("button","\u{1F3B2}","alt dice");d.type="button";d.setAttribute("aria-label","Another "+l+" suggestion");d.onclick=()=>{dirty[i]=false;api.send({type:"reroll",i})};head.append(d)}
+      inp.oninput=()=>{dirty[i]=true};
+    }
+    lab.append(head,inp);box.append(lab);inputs.push(inp);
   });
-  return {box,inputs,dirty,values:()=>inputs.map(x=>x.value.trim()),setSuggest(s){if(!s)return;s.forEach((w,i)=>{if(!dirty[i]&&inputs[i].value!==w)inputs[i].value=w})}};
+  return {box,inputs,dirty,values:()=>inputs.map(x=>x.value.trim()),setSuggest(s){if(!s)return;s.forEach((w,i)=>{if(!dirty[i]&&!inputs[i].readOnly&&inputs[i].value!==w)inputs[i].value=w})}};
 }
 
 // ---- reveal (host, TV, players and spectators all see the same thing) ----
+function cardEl(icon,label,body,cls){
+  const c=el("div","","tp-card "+(cls||""));
+  c.append(el("div",icon+" "+label,"small tp-by"),body);return c;
+}
+// The whole chain as a film strip, in order: phrase, picture, phrase, picture ... then the guesses.
 function revealEl(rv){
-  const wrap=el("div","","tp-rev "+(rv.summary?"sum":"step"+(rv.step===0?" first":"")));
-  const items=rv.items;
-  if(!rv.summary){
-    const cur=items[items.length-1],prev=items.length>1?items[items.length-2]:null;
-    if(prev){
-      const p=el("div","","pane");p.append(el("small","Before: "+prev.by,"small"));
-      p.append(prev.kind==="draw"?drawingEl(prev.ref):phraseEl(prev.fields,null,true));wrap.append(p);
-    }
-    const c=el("div","","pane");
-    c.append(el("div",rv.step===0?rv.author+" wrote the original phrase":(cur.kind==="draw"?cur.by+" drew it":cur.by+" wrote"),"big"));
-    c.append(cur.kind==="draw"?drawingEl(cur.ref):phraseEl(cur.fields,rv.step===0?null:cur.match,true));
-    wrap.append(c);return wrap;
-  }
-  const lastDraw=[...items].reverse().find(x=>x.kind==="draw");
-  const pair=el("div","","pair");
-  const a=el("div","","pane");a.append(el("small","Original by "+rv.author,"small"),phraseEl(rv.original,null,true));
-  const b=el("div","","pane");b.append(el("small","Final drawing by "+(lastDraw?lastDraw.by:"?"),"small"));if(lastDraw)b.append(drawingEl(lastDraw.ref));
-  pair.append(a,b);
-  const side=el("div","","tp-side");
-  side.append(el("b","Guesses"));
-  (rv.guesses||[]).forEach(g=>{const d=el("div","","g");d.append(el("div",g.by+" \u2022 step "+g.step+" \u2022 +"+g.points,"small tp-pts"),phraseEl(g.fields,g.match));side.append(d)});
-  if(rv.spectators&&rv.spectators.length){side.append(el("b","Spectator guesses"));rv.spectators.forEach(g=>{const d=el("div","","g");d.append(el("div",g.by+" \u2022 +"+g.points+" spectator pts"+(g.chainPoints?" \u2022 +"+g.chainPoints+" shared with the chain":""),"small"),phraseEl(g.fields,g.match));side.append(d)})}
-  side.append(el("b","Points this chain"));
-  (rv.totals||[]).forEach(t=>side.append(el("div",t.name+"  +"+t.points+(t.extra?" ("+t.extra+" from spectators)":""),"small tp-pts")));
-  const minis=el("div","","tp-minis");
-  items.forEach((it,i)=>{
-    if(i===0||it===lastDraw)return;
-    const m=el("div","","tp-mini");
-    m.append(it.kind==="draw"?drawingEl(it.ref):phraseEl(it.fields,it.match),el("div",it.by+(it.points?" +"+it.points:""),"small"));minis.append(m);
+  const wrap=el("div","","tp-rev");
+  const film=el("div","","tp-film");
+  const last=rv.items.length-1;
+  const lastDrawIdx=rv.summary?(()=>{for(let i=rv.items.length-1;i>=0;i--)if(rv.items[i].kind==="draw")return i;return -1})():-1;
+  rv.items.forEach((it,i)=>{
+    const pts=it.points?"  +"+it.points:"";
+    const body=it.kind==="draw"?drawingEl(it.ref):phraseEl(it.fields,i===0?null:it.match);
+    const label=(i+1)+". "+(i===0?it.by+" wrote the original":it.by+(it.kind==="draw"?" drew":" wrote"))+pts;
+    film.append(cardEl(it.kind==="draw"?"\u{1F3A8}":"\u270F\uFE0F",label,body,(!rv.summary&&i===last?"new":"")+(i===lastDrawIdx?" fin":"")));
   });
-  wrap.append(pair,side,minis);
+  let count=rv.n;
+  if(rv.summary){
+    (rv.guesses||[]).forEach(g=>film.append(cardEl("\u{1F50D}",g.by+" guessed  +"+g.points,phraseEl(g.fields,g.match))));
+    count=rv.items.length+(rv.guesses||[]).length;
+  }
+  const cols=count<=3?count:count<=6?3:4;
+  film.style.setProperty("--cols",Math.max(1,cols));film.style.setProperty("--colsP",count<=1?1:count<=6?2:3);
+  wrap.append(film);
+  if(rv.summary){
+    const sum=el("div","","tp-sum");
+    sum.append(el("b","Points:"));
+    (rv.totals||[]).forEach(t=>sum.append(el("span",t.name+" +"+t.points+(t.extra?" ("+t.extra+" from spectators)":""),"tp-pts")));
+    if(rv.spectators&&rv.spectators.length)rv.spectators.forEach(g=>sum.append(el("span","\u{1F441} "+g.by+" guessed: "+g.fields.join(" ")+" (+"+g.points+" spectator pts)","small")));
+    wrap.append(sum);
+  }
   return wrap;
 }
 function revealScreen(g,controls){
@@ -385,7 +388,7 @@ function playerScreen(me,key){
     panel.append(el("div","Draw this phrase","small"),phraseEl(my.src.fields,null,true),pad.tools);
     const go=el("button","Submit drawing","go");go.onclick=()=>{if(!pad.count()){app.prepend(el("div","Draw something first","err"));return}send({type:"submit",data:pad.data()});go.disabled=true};panel.append(go);
   }else{
-    let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.suggest)}
+    let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.suggest,my.lock)}
     f.setSuggest(my.suggest);
     if(my.src&&my.src.type==="draw"){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
     else{mainCol.append(el("div","","tp-grow"));panel.append(el("div","Write a phrase: the other players will draw it. Use the suggestions or type your own.","small"))}

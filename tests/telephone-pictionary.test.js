@@ -22,7 +22,7 @@ test("matching: case, plurals, tense, spelling, numbers, synonyms; no typo guess
   for (const [a, b] of yes) assert.ok(wordsMatch(a, b), a + " should match " + b);
   const no = [["cat", "car"], ["bicycle", "bicyle"], ["bicycle", "tricycle"], ["a", "the"], ["dog", "dig"], ["tiny", "tin"]];
   for (const [a, b] of no) assert.ok(!wordsMatch(a, b), a + " must not match " + b);
-  assert.deepEqual(matchFields(["tiny", "dinosaurs", "rode", "a", "tricycle"], WORDS), [true, true, true, true, false]);
+  assert.deepEqual(matchFields(["tiny", "dinosaurs", "rode", "a", "tricycle"], WORDS), [true, true, true, null, false]);
 });
 
 test("phrase fields: all five required, 15 characters, plain text only", () => {
@@ -55,7 +55,7 @@ test("scoring compares with the ORIGINAL phrase and guessers take the following 
   const chain = {
     author: "a", items: [
       { by: "a", kind: "write", fields: WORDS }, { by: "b", kind: "draw", ref: "d1" },
-      { by: "c", kind: "write", fields: ["small", "dinosaur", "riding", "a", "cat"] }, // step 2: 4 matches x 12
+      { by: "c", kind: "write", fields: ["small", "dinosaur", "riding", "a", "cat"] }, // step 2: 3 scored matches x 12 (the connector is free)
       { by: "d", kind: "draw", ref: "d2" },
       { by: "e", kind: "write", fields: ["red", "car", "eating", "the", "pizza"] }, // step 4: 0 matches
       { by: "f", kind: "draw", ref: "d3" }],
@@ -64,10 +64,10 @@ test("scoring compares with the ORIGINAL phrase and guessers take the following 
   };
   const r = scoreChain(chain);
   assert.equal(r.totals.a, undefined, "author scores nothing from their own chain");
-  assert.equal(r.entries.find((e) => e.by === "c").points, 4 * 12);
+  assert.equal(r.entries.find((e) => e.by === "c").points, 3 * 12);
   assert.equal(r.entries.find((e) => e.by === "e").points, 0);
   assert.equal(r.entries.find((e) => e.by === "g").step, 6);
-  assert.equal(r.entries.find((e) => e.by === "g").points, 5 * 20);
+  assert.equal(r.entries.find((e) => e.by === "g").points, 4 * 20);
   assert.equal(r.spectators[0].points, 2 * 5);
   assert.equal(r.spectators[0].chainPoints, 2 * 2);
   assert.equal(Object.values(r.extra).reduce((x, y) => x + y, 0), 4, "nominal chain share is fully allocated");
@@ -145,7 +145,7 @@ for (const n of [4, 5, 9, 25, 99]) {
     // everyone typed the original phrase back perfectly, so the total is predictable per chain
     const L = r.state.L, total = Object.values(r.state.scores).reduce((a, b) => a + b, 0);
     let expect = 0;
-    for (let s = 1; s <= L + GUESSERS; s++) if (s % 2 === 0 || s > L) expect += 5 * pointsPerField(s);
+    for (let s = 1; s <= L + GUESSERS; s++) if (s % 2 === 0 || s > L) expect += 4 * pointsPerField(s);
     assert.equal(total, expect * n);
     assert.ok(res.placements.every((p) => p.place === 1), "identical scores share first place");
   });
@@ -371,4 +371,21 @@ test("adjective variants match in the adjective box only, one row at a time (no 
   assert.equal(matchFields(f("appetising"), f("appetizing"))[0], true);
   assert.equal(wordsMatch("four", "for"), false);
   assert.equal(wordsMatch("colour", "color"), true);
+});
+
+test("connector is a free word: locked for later contributors, sent to them, and never scored", () => {
+  const r = room(5); r.begin();
+  const st = r.state, give = (t, m) => assert.equal(r.send(t.pid, m), undefined, "submit accepted");
+  for (const t of tasksOf(r)) give(t, { type: "submit", fields: ["tiny", "dinosaur", "riding", "her", "bicycle"] });
+  assert.equal(st.ri, 1);
+  for (const t of tasksOf(r)) give(t, { type: "submit", data: DRAWING });
+  assert.equal(st.ri, 2);
+  const t0 = tasksOf(r)[0];
+  assert.equal(t0.kind, "guess");
+  assert.equal(tp.view(st, r.players, { role: "player", id: t0.pid }).my.lock, "her");
+  give(t0, { type: "submit", fields: ["x", "y", "z", "THE", "w"] }); // the typed connector is ignored
+  assert.equal(st.chains[t0.c].guesses.at(-1).fields[3], "her");
+  const t1 = tasksOf(r)[0];
+  give(t1, { type: "submit", fields: ["x", "y", "z", "", "w"] }); // an empty connector is fine: it is filled in
+  assert.equal(st.chains[t1.c].guesses.at(-1).fields[3], "her");
 });

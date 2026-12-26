@@ -7,6 +7,7 @@ import { cleanFields, suggest, suggestOne, phraseText } from "./telephone-pictio
 import { cleanDrawing } from "./telephone-pictionary/drawing.js";
 import { PRESETS, GUESSERS, MIN_PLAYERS, revealItem, revealSummary, assign, chainFor, estimate } from "./telephone-pictionary/plan.js";
 import { scoreChain } from "./telephone-pictionary/scoring.js";
+import { LOCKED } from "./telephone-pictionary/matching.js";
 
 export const manifest = {
   id: "telephone-pictionary", version: "1.0.0", contractVersion: 1,
@@ -237,7 +238,10 @@ function submit(state, players, me, m, now) {
     state.blobs[ref] = r.data;
     chain.items.push({ by: me.id, kind: "draw", ref, ri: state.ri });
   } else {
-    const r = cleanFields(m.fields);
+    // The connector is a free word chosen by the original writer: everyone after them gets it locked in and it never scores.
+    let input = m.fields;
+    if (chain.items.length) { input = Array.isArray(m.fields) ? [...m.fields] : []; input[LOCKED] = chain.items[0].fields[LOCKED]; }
+    const r = cleanFields(input);
     if (r.error) return r.error;
     if (t.kind === "write") chain.items.push({ by: me.id, kind: "write", fields: r.fields, ri: state.ri });
     else if (t.spec) chain.spec.push({ by: me.id, fields: r.fields });
@@ -266,6 +270,7 @@ export function view(state, players, me) {
       const chain = state.chains[mine.c];
       out.deadline = mine.end + (mine.spec ? 0 : mine.extra); out.start = mine.start;
       out.my = { id: state.ri + ":" + me.id, kind: mine.kind, spec: mine.spec, src: mine.src, requested: !!state.requests[me.id], chain: pubNo(state, mine.c) };
+      if (mine.kind !== "draw" && chain.items.length) out.my.lock = chain.items[0].fields[LOCKED];
       if (state.ri === 0) out.my.suggest = state.suggest[me.id];
       if (!mine.spec) out.my.strip = strip(state, chain, names);
     }
@@ -312,7 +317,7 @@ function revealView(state, names) {
     const e = sc.entries.find((x) => x.role === "writer" && x.step === idx);
     return { by: names[it.by], kind: it.kind, fields: it.fields, ref: it.ref, match: e?.match, points: e?.points, step: idx };
   });
-  const v = { i: rev.i, of: state.revOrder.length, step: rev.step, summary, author: names[chain.author], original, items: shown, start: rev.start, deadline: rev.deadline };
+  const v = { i: rev.i, of: state.revOrder.length, n, step: rev.step, summary, author: names[chain.author], original, items: shown, start: rev.start, deadline: rev.deadline };
   if (summary) {
     v.guesses = sc.entries.filter((e) => e.role === "guesser").map((e) => ({ by: names[e.by], fields: e.fields, match: e.match, points: e.points, step: e.step }));
     v.spectators = sc.spectators.map((s) => ({ by: names[s.by] || "Spectator", fields: s.fields, match: s.match, points: s.points, chainPoints: s.chainPoints }));
