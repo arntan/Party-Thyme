@@ -8,6 +8,8 @@ html.game-telephone-pictionary{--bg:#0f2a3d;--ink:#f3f7fa;--y:#ffc857;--t:#35c2b
 .tp-body{flex:1;min-height:0;display:flex;gap:2vw}
 .tp-col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:1vh}
 .tp-grow{flex:1}
+.tp-col.solo{max-width:640px;width:100%;margin:0 auto;justify-content:flex-start;gap:.7em;overflow:auto}
+.solo .tp-form{font-size:1.1em}
 .tp-panel{width:min(34vw,300px);flex:none;overflow:auto}
 .tp-draw{flex:1;min-height:0;min-width:0;position:relative;display:flex}
 .tp-draw canvas{width:100%;height:100%;object-fit:contain;image-rendering:auto;touch-action:none;border-radius:0}
@@ -176,7 +178,7 @@ function makeForm(suggest,lock){
   const box=el("div","","tp-form");
   LABELS.forEach((l,i)=>{
     const locked=lock&&i===3,lab=el("label","",locked?"lock":""),head=el("div","","lh"),inp=el("input");
-    head.append(el("span",locked?"\u{1F512} "+"Free word":l));
+    head.append(el("span",locked?"\u{1F512} "+"Free word":l.split(" (")[0]));
     inp.maxLength=15;inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label",l);
     if(locked){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1;inp.setAttribute("aria-label","Connector (locked)")}
     else{
@@ -390,14 +392,16 @@ function playerScreen(me,key){
   }else{
     let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.suggest,my.lock)}
     f.setSuggest(my.suggest);
-    if(my.src&&my.src.type==="draw"){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
-    else{mainCol.append(el("div","","tp-grow"));panel.append(el("div","Write a phrase: the other players will draw it. Use the suggestions or type your own.","small"))}
-    panel.append(f.box);
+    const solo=!(my.src&&my.src.type==="draw"),tgt=solo?mainCol:panel;
+    if(!solo){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
+    else{mainCol.classList.add("solo");tgt.append(el("div","Write a phrase: the other players will draw it. Use the suggestions or type your own. The connector is a free word and never scores.","small"))}
+    tgt.append(f.box);
     const go=el("button",my.kind==="guess"?"Submit guess":"Submit","go");
     go.onclick=()=>{const vals=f.values();if(vals.some(x=>!x)){app.prepend(el("div","Fill in all five boxes","err"));return}send({type:"submit",fields:vals});go.disabled=true};
-    panel.append(go);
+    tgt.append(go);
   }
-  body.append(mainCol,panel);app.append(body);
+  if(mainCol.classList.contains("solo"))body.append(mainCol);else body.append(mainCol,panel);
+  app.append(body);
 }
 
 GameUI["telephone-pictionary"]={
