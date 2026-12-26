@@ -52,7 +52,7 @@ export function begin(state, players, config, now) {
   // Each player is dealt two locked words for their original phrase (never the connector); they may re-draw them once.
   for (const id of plan.order) {
     const idx = shuffled([0, 1, 2, 4], rng).slice(0, 2).sort();
-    state.locks[id] = { idx, words: idx.map((i) => suggestOne(rng, i, null)), left: 1 };
+    state.locks[id] = { idx, words: idx.map((i) => suggestOne(rng, i, null)), left: 1, fill: suggest(rng) }; // fill: starter words for the free boxes
   }
   for (const id of plan.order) state.scores[id] = 0;
   startRound(state, players, 0, now);

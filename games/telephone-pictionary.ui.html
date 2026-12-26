@@ -25,6 +25,9 @@ html.game-telephone-pictionary{--bg:#0f2a3d;--ink:#f3f7fa;--y:#ffc857;--t:#35c2b
 .tp-form input{margin:0;padding:.5em .4em;font-size:1rem;min-width:0;width:100%;text-align:center}
 .tp-form input[readonly]{background:#ffffff22;color:var(--y);border:2px dashed #ffffff55;font-weight:900}
 .tp-form .dice{width:auto;margin:0;padding:.05em .5em;font-size:.8rem;border-radius:8px;flex:none}
+.tp-preview{font-size:1.1em;margin:.1em 0 .3em}
+.tp-phrase.tp-preview span{color:var(--ink)}.tp-phrase.tp-preview span.lockw{color:var(--y)}.tp-phrase.tp-preview span.empty{opacity:.35}.tp-phrase.tp-preview span.lock{opacity:.7}
+.tp-msg{min-height:0;font-size:.85em;color:#ffb4b4;text-align:center}.tp-msg:empty{display:none}
 .tp-form button.go,.tp-tools button.go{margin:0}
 .tp-tools{display:flex;flex-direction:column;gap:.5em}
 .tp-tools .row{display:flex;gap:6px;flex-wrap:wrap}
@@ -174,19 +177,23 @@ function makePad(){
 // ---- writing form (player) ----
 const forms={};
 // locks: {idx,words,left} the two words dealt for the original phrase; lock: the connector carried forward on later steps.
+// locks: {idx,words,left,fill} dealt for the original phrase (fill = starter words for the free boxes);
+// lock: the connector carried forward on later steps. `preview` shows the whole sentence as it is being written.
 function makeForm(locks,lock){
   const inputs=[];
-  const box=el("div","","tp-form");
+  const box=el("div","","tp-form"),preview=el("div","","tp-phrase tp-preview");
+  const upd=()=>{preview.replaceChildren();inputs.forEach((x,i)=>{if(i)preview.append(" ");const v=x.value.trim();preview.append(el("span",v||"___",x.readOnly?(i===3?"lock":"lockw"):v?"":"empty"))})};
   LABELS.forEach((l,i)=>{
-    const conn=lock&&i===3,dealt=locks&&locks.idx.includes(i),fixed=conn||dealt,lab=el("label","",conn?"lock":""),head=el("div","","lh"),inp=el("input");
+    const conn=lock&&i===3,dealt=locks&&locks.idx.includes(i),lab=el("label","",conn?"lock":""),head=el("div","","lh"),inp=el("input");
     head.append(el("span",conn?"\u{1F512} Free word":dealt?"\u{1F512} "+l.split(" (")[0]:l.split(" (")[0]));
     inp.maxLength=15;inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label",l);
     if(conn){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1}
     else if(dealt){inp.value=locks.words[locks.idx.indexOf(i)];inp.readOnly=true;inp.tabIndex=-1}
-    else inp.placeholder=i===3?"a, the, her...":"your word";
+    else{inp.placeholder=i===3?"a, the, her...":"your word";if(locks&&locks.fill)inp.value=locks.fill[i];inp.oninput=upd}
     lab.append(head,inp);box.append(lab);inputs.push(inp);
   });
-  return {box,inputs,values:()=>inputs.map(x=>x.value.trim()),setLocks(L){if(!L)return;L.idx.forEach((i,k)=>{if(inputs[i].value!==L.words[k])inputs[i].value=L.words[k]})}};
+  upd();
+  return {box,preview,inputs,values:()=>inputs.map(x=>x.value.trim()),setLocks(L){if(!L)return;L.idx.forEach((i,k)=>{if(inputs[i].value!==L.words[k])inputs[i].value=L.words[k]});upd()}};
 }
 
 // ---- reveal (host, TV, players and spectators all see the same thing) ----
@@ -387,7 +394,8 @@ function playerScreen(me,key){
     let pad=pads[my.id];if(!pad){for(const k in pads)delete pads[k];pad=pads[my.id]=makePad()}
     mainCol.append(pad.wrap);
     panel.append(el("div","Draw this phrase","small"),phraseEl(my.src.fields,null,true),pad.tools);
-    const go=el("button","Submit drawing","go");go.onclick=()=>{if(!pad.count()){app.prepend(el("div","Draw something first","err"));return}send({type:"submit",data:pad.data()});go.disabled=true};panel.append(go);
+    const msg=el("div","","tp-msg"),flash=t=>{msg.textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>{msg.textContent=""},3000)};panel.append(msg);
+    const go=el("button","Submit drawing","go");go.onclick=()=>{if(!pad.count()){flash("Draw something first");return}send({type:"submit",data:pad.data()});go.disabled=true};panel.append(go);
   }else{
     let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.locks,my.lock)}
     f.setLocks(my.locks);
@@ -395,9 +403,10 @@ function playerScreen(me,key){
     if(!solo){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
     else{mainCol.classList.add("solo");tgt.append(el("div","Two words are dealt to you (locked). Write the other words yourself. The connector (a, the, her...) is free and never scores.","small"));
       if(my.locks){const rd=el("button","\u{1F3B2} Re-draw the locked words ("+my.locks.left+" left)","alt");rd.style.cssText="width:auto;margin:0;align-self:center;padding:.4em 1em;font-size:.85rem";rd.disabled=!my.locks.left;rd.onclick=()=>send({type:"reroll"});tgt.append(rd)}}
-    tgt.append(f.box);
+    tgt.append(f.preview,f.box);
     const go=el("button",my.kind==="guess"?"Submit guess":"Submit","go");
-    go.onclick=()=>{const vals=f.values();if(vals.some(x=>!x)){app.prepend(el("div","Fill in all five boxes","err"));return}send({type:"submit",fields:vals});go.disabled=true};
+    const msg=el("div","","tp-msg");tgt.append(msg);
+    go.onclick=()=>{const vals=f.values();if(vals.some(x=>!x)){msg.textContent="Fill in all five boxes";clearTimeout(msg.t);msg.t=setTimeout(()=>{msg.textContent=""},3000);return}send({type:"submit",fields:vals});go.disabled=true};
     tgt.append(go);
   }
   if(mainCol.classList.contains("solo"))body.append(mainCol);else body.append(mainCol,panel);
