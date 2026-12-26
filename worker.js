@@ -111,12 +111,26 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get("room")) || null;
       if (this.s && !this.s.g) this.s.g = gameFor(this.s.gameId)?.create() || null;
+      // Large game payloads (such as drawings) live under their own keys so the room record stays small.
+      this.savedBlobs = new Set();
+      if (this.s?.g) {
+        const stored = await ctx.storage.list({ prefix: "b:" });
+        this.s.g.blobs = {};
+        for (const [k, v] of stored) { this.s.g.blobs[k.slice(2)] = v; this.savedBlobs.add(k.slice(2)); }
+      }
     });
   }
 
   async save() {
     this.s.last = Date.now();
-    await this.ctx.storage.put("room", this.s);
+    const { blobs, ...rest } = this.s.g || {};
+    await this.ctx.storage.put("room", blobs === undefined ? this.s : { ...this.s, g: rest });
+    if (blobs) {
+      const writes = Object.keys(blobs).filter((id) => !this.savedBlobs.has(id));
+      const drops = [...this.savedBlobs].filter((id) => !(id in blobs));
+      await Promise.all([...writes.map((id) => this.ctx.storage.put("b:" + id, blobs[id])), ...drops.map((id) => this.ctx.storage.delete("b:" + id))]);
+      writes.forEach((id) => this.savedBlobs.add(id)); drops.forEach((id) => this.savedBlobs.delete(id));
+    }
     await this.ctx.storage.setAlarm(this.nextAlarm());
   }
 
@@ -176,6 +190,12 @@ export class Room extends DurableObject {
     if (this.sockets.delete(ws) && this.s) this.broadcast();
   }
 
+  // Players allowed in the room. The host's own screen makes the 100th person when a game allows 100 (manifest.capacity).
+  capacity() {
+    const cap = gameFor(this.s.gameId).manifest.capacity;
+    return cap ? cap - 1 : 50;
+  }
+
   broadcast() {
     for (const [ws, me] of this.sockets) this.send(ws, this.view(me));
   }
@@ -190,11 +210,11 @@ export class Room extends DurableObject {
       you: me.id || null,
       code: s.code,
       status: s.status,
-      game: { id: game.id, name: game.name, blurb: game.blurb || "", settings: game.settings, ui: game.ui },
+      game: { id: game.id, name: game.name, blurb: game.blurb || "", settings: game.settings, ui: game.ui, minPlayers: game.minPlayers || 1 },
       settings: s.settings || defaults(game),
       now: Date.now(),
       g: gameFor(s.gameId).view(s.g, s.players, me),
-      players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, left: !!p.left, online: !!p.bot || (!p.left && online.has(p.id)) })),
+      players: s.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, left: !!p.left, spectator: !!p.spectator, isHost: !!p.isHost, online: !!p.bot || (!p.left && online.has(p.id)) })),
       campaign: s.campaign ? {
         status: s.campaign.status, length: s.campaign.length,
         currentGame: s.campaign.currentGame, history: s.campaign.history,
@@ -207,7 +227,7 @@ export class Room extends DurableObject {
   }
 
   async onMsg(ws, raw) {
-    if (typeof raw !== "string" || raw.length > 2000) return;
+    if (typeof raw !== "string" || raw.length > 70000) return;
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!this.s) return this.send(ws, { type: "ended" });
@@ -215,6 +235,11 @@ export class Room extends DurableObject {
     const me = this.sockets.get(ws);
     if (!me) return;
     const s = this.s, host = me.role === "host", now = Date.now();
+    if (m.type === "blob") { // a game decides who may fetch each large payload; nothing hidden is ever pushed in a view
+      const data = gameFor(s.gameId).readBlob?.(s.g, s.players, me, String(m.id || ""));
+      if (data) this.send(ws, { type: "blob", id: m.id, data });
+      return;
+    }
     let err;
     if (host && m.type === "campaignStart" && s.status === "lobby" && !s.campaign) {
       const length = Number(m.length || LENGTH_PRESETS.standard);
@@ -224,11 +249,11 @@ export class Room extends DurableObject {
         allowRepeats: m.allowRepeats === true,
         hostOverride: true,
         selectionPolicy: "host"
-      } }, s.players.filter(p => !p.bot && !p.left), now);
+      } }, s.players.filter(p => !p.bot && !p.left && !p.spectator), now);
       s.campaign.status = "active";
     } else if (host && m.type === "start" && s.status === "lobby") {
       err = gameFor(s.gameId).begin(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), now);
-      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; s.currentGameParticipantIds = s.players.filter(p => !p.bot && !p.left).map(p => p.id); }
+      if (!err) { s.status = "playing"; this.botDone.clear(); s.campaignGameRecorded = false; s.currentGameParticipantIds = s.players.filter(p => !p.bot && !p.left && !p.spectator).map(p => p.id); }
     } else if (host && m.type === "setting" && s.status === "lobby") {
       const game = gameFor(s.gameId).manifest;
       const def = game.settings.find((d) => d.key === m.key);
@@ -269,7 +294,7 @@ export class Room extends DurableObject {
       gameFor(s.gameId).reset(s.g);
     } else if (host && m.type === "addbot" && s.status === "lobby") {
       const n = s.players.filter((p) => p.bot).length;
-      if (n >= 8 || s.players.length >= 50) return;
+      if (n >= 8 || s.players.length >= this.capacity()) return;
       const id = rand(4);
       const bot = gameFor(s.gameId).createBot?.(s.players, id);
       if (!bot) return;
@@ -304,6 +329,7 @@ export class Room extends DurableObject {
       err = gameFor(s.gameId).handle(s.g, s.players, gameFor(s.gameId).validateConfig(s.settings), me, m, now);
     }
     if (typeof err === "string") this.send(ws, { type: "error", msg: err });
+    if (s.campaign?.status === "active") for (const p of s.players) if (!p.bot && !p.left && !p.spectator) addParticipant(s.campaign, p); // a spectator who becomes a player joins the campaign
     this.recordCampaignGame();
     await this.save();
     this.broadcast();
@@ -372,18 +398,21 @@ export class Room extends DurableObject {
       if (!p) {
         const name = String(m.nickname || "").trim().slice(0, 16);
         if (!name) return this.send(ws, { type: "need_name" });
-        if (s.status !== "lobby" && s.campaign?.status !== "active") return this.send(ws, { type: "error", fatal: true, msg: "This game has already started" });
-        if (s.players.length >= 50) return this.send(ws, { type: "error", fatal: true, msg: "This room is full" });
+        const lateAsSpectator = s.status !== "lobby" && gameFor(s.gameId).manifest.lateJoin === "spectator";
+        if (s.status !== "lobby" && s.campaign?.status !== "active" && !lateAsSpectator) return this.send(ws, { type: "error", fatal: true, msg: "This game has already started" });
+        if (s.players.length >= this.capacity()) return this.send(ws, { type: "error", fatal: true, msg: "This room is full" });
         if (s.players.some((x) => x.name.toLowerCase() === name.toLowerCase())) {
           return this.send(ws, { type: "error", msg: "That name is taken, try another" });
         }
         const secret = rand(16);
         p = { id: rand(4), token: await sha(secret), name };
+        if (lateAsSpectator) p.spectator = true; // joined during a live game: watch now, play in the rematch
         s.players.push(p);
-        if (s.campaign?.status === "active") addParticipant(s.campaign, p);
+        if (s.campaign?.status === "active" && !p.spectator) addParticipant(s.campaign, p);
         this.send(ws, { type: "joined", token: secret });
       }
       p.left = false;
+      if (m.hostToken && (await sha(String(m.hostToken))) === s.host) p.isHost = true; // this player is also the host
       this.sockets.set(ws, { role: "player", id: p.id });
     }
     await this.save();

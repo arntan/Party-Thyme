@@ -13,9 +13,10 @@
 const code=location.pathname.split("/")[2].toUpperCase();
 const app=$("#app");
 let nick="",view=null,key="",hview="setup";
-const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-player-"+code)||"",nickname:nick}),m=>{
+const api=connect(code,()=>({type:"hello",role:"player",token:store.get("pt-player-"+code)||"",nickname:nick,hostToken:HT||""}),m=>{
   if(m.type==="need_name")nameForm("");
   else if(m.type==="joined")store.set("pt-player-"+code,m.token);
+  else if(m.type==="blob")window.dispatchEvent(new CustomEvent("pt-blob",{detail:m}))
   else if(m.type==="view"){
     setTM(m);
     const ui=GameUI[m.game.id]||{},k=m.status+(ui.stateKey?ui.stateKey(m):m.g.phase),same=k===key;key=k;view=m;
@@ -31,13 +32,14 @@ function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.repl
 function nameForm(msg){
   const i=el("input");i.maxLength=16;i.placeholder="Your nickname";i.value=nick||store.get("pt-nick")||"";i.setAttribute("aria-label","Your nickname");
   const b=el("button","Join game");
-  b.onclick=()=>{const n=i.value.trim();if(!n){i.focus();return}nick=n;store.set("pt-nick",n);api.send({type:"hello",role:"player",token:"",nickname:n})};
+  b.onclick=()=>{const n=i.value.trim();if(!n){i.focus();return}nick=n;store.set("pt-nick",n);api.send({type:"hello",role:"player",token:"",nickname:n,hostToken:HT||""})};
   i.onkeydown=e=>{if(e.key==="Enter")b.click()};
   app.replaceChildren(el("div","Room "+code,"small"),el("h2","Pick a nickname"),i,b,el("div",msg,"err"),(()=>{const a=el("a","Just watch (TV view)","btn alt");a.href="/tv/"+code;return a})());
 }
 const send=(o)=>api.send(o);
 function draw(){draw0();tickTimers()}
 function draw0(){
+  document.documentElement.className="game-"+view.game.id;
   const me=view.players.find(p=>p.id===view.you),ui=GameUI[view.game.id];
   app.replaceChildren(header(me));
   if(view.campaign){

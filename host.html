@@ -37,12 +37,14 @@ mb.onclick=()=>{MUS.on=!MUS.on;mb.textContent=MUS.on?"Music: on":"Music: off";mu
 let v=null;
 const api=connect(code,()=>({type:"hello",role:TV?"tv":"host",token:store.get("pt-host-"+code)||""}),m=>{
   if(m.type==="view"){v=m;setTM(m);draw()}
+  else if(m.type==="blob")window.dispatchEvent(new CustomEvent("pt-blob",{detail:m}))
   else if(m.type==="error"){if(!TV&&m.fatal&&/not the host/.test(m.msg)){location.replace("/tv/"+code);return}stop(m.msg)}
   else if(m.type==="ended")stop("This room has ended.");
 });
 const btn=(l,t,c)=>{const b=el("button",l,c);b.onclick=()=>api.send({type:t});return b};
 function stop(t){const a=el("a","Back to Party Thyme","btn");a.href="/";app.replaceChildren(el("h2",t),a)}
 function draw(){
+  document.documentElement.className="game-"+v.game.id; // each game scopes its own palette to this class
   app.replaceChildren();
   if(v.status==="lobby")lobby();else{const ui=GameUI[v.game.id];if(ui&&ui.hostScreen)ui.hostScreen();else app.replaceChildren(el("h2","This game has no host screen."))}
   tickTimers();music();
@@ -76,7 +78,7 @@ function lobby(){
   if(!drawQR(cv,url)){cv.remove();left.prepend(el("div",url,"small"))}
   right.append(
     el("h2","Scan to join, or go to "+location.host+" and enter the code"),
-    el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players"),
+    ...(ui.lobbyPlayers?[]:[el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players")]),
     el("p",v.game.blurb||"","small"));
   const chips=el("div","","chips");
   v.players.forEach(p=>{
@@ -84,6 +86,7 @@ function lobby(){
     const x=el("b","x");x.setAttribute("aria-label","Remove "+p.name);x.onclick=()=>api.send({type:"kick",id:p.id});
     s.append(x);chips.append(s);
   });
+  const roster=ui.lobbyPlayers?ui.lobbyPlayers(v):chips;
   const bot=el("button","Add a bot (for testing)","alt");bot.onclick=()=>api.send({type:"addbot"});
   const card=el("div","","card ctl");card.append(el("div","Game settings","small"));
   v.game.settings.forEach(d=>{
@@ -94,9 +97,12 @@ function lobby(){
     up.onclick=()=>api.send({type:"setting",key:d.key,value:val+d.step});
     row.append(el("span",d.label),dn,el("b",String(val)),up);card.append(row);
   });
-  const b=el("button",v.players.length?"Start game":"Waiting for players");
-  b.disabled=!v.players.length;b.onclick=()=>api.send({type:"start"});
-  right.append(chips,bot,card,b);
+  const can=ui.canStart?ui.canStart(v):{ok:v.players.length>0,label:v.players.length?"Start game":"Waiting for players"};
+  const b=el("button",can.label);
+  b.disabled=!can.ok;b.onclick=()=>api.send({type:"start"});
+  right.append(roster,bot,card);
+  if(ui.lobbyExtra)right.append(ui.lobbyExtra(v));
+  right.append(b);
   right.append(v.campaign?campaignPanel():campaignSetup());
   right.append(el("div","Casting? Open "+location.host+"/tv/"+code+" on the TV for a view with no controls.","small"),playLink(),mb);
   wrap.append(left,right);app.append(navRow("/j/"+code,"Party Thyme  |  "+v.game.name),wrap);
