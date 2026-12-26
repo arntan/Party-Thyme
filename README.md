@@ -51,3 +51,13 @@ The platform files (`host.html`, `play.html`, `common.html`, `worker.js`) must n
 ## Browser smoke test
 
 With `npx wrangler dev --port 8799` running, run `node e2e/smoke.mjs` (needs Playwright). It plays a 3-game campaign across both games and checks themes, ranks and labels.
+
+## Telephone Pictionary
+
+4 to 99 players plus the host device (100 people in the room), plus spectators who join any time.
+Write a 5-field phrase, then the chain alternates draw / write and always ends with a drawing.
+Two independent guessers see only the final drawing. Scoring is per matching field against the original phrase.
+
+- Code: `games/telephone-pictionary.js` (logic) and `games/telephone-pictionary/` (assignment in `plan.js`, matching in `matching.js` + `dictionary.js`, scoring, drawing validation). UI: `games/telephone-pictionary.ui.html`.
+- Adjective suggestions and accepted similar words come from `games/telephone-pictionary/data/adjectives.csv`. After editing it run `node scripts/build-adjectives.mjs` to regenerate `adjectives.js` (a test fails if they drift apart).
+- Tests: `npm test`. Load test against a running `wrangler dev`: `node e2e/telephone-scale.mjs 99 0 http://127.0.0.1:8799`. Browser test: `node e2e/telephone-ui.mjs`.
