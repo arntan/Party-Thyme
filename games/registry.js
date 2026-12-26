@@ -2,13 +2,14 @@
 // Adding a game requires registering its module here; room lifecycle and launcher code remain unchanged.
 import * as inconvenientTruths from "./inconvenient-truths.js";
 import * as contractCheck from "./test-game.js";
+import * as telephonePictionary from "./telephone-pictionary.js";
 import { validateGameModule } from "./contract.js";
 
-const modules = [inconvenientTruths, contractCheck];
+const modules = [inconvenientTruths, contractCheck, telephonePictionary];
 for (const game of modules) validateGameModule(game);
 
 const byId = new Map(modules.map(game => [game.manifest.id, game]));
-const visible = new Set(["inconvenient-truths", "contract-check"]);
+const visible = new Set(["inconvenient-truths", "contract-check", "telephone-pictionary"]);
 
 export function getGame(id) {
   return byId.get(id) || null;
