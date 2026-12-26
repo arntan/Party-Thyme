@@ -47,6 +47,8 @@ function draw(){
   document.documentElement.className="game-"+v.game.id; // each game scopes its own palette to this class
   app.replaceChildren();
   if(v.status==="lobby")lobby();else{const ui=GameUI[v.game.id];if(ui&&ui.hostScreen)ui.hostScreen();else app.replaceChildren(el("h2","This game has no host screen."))}
+  // A host who is also playing on this device can hop back to their player screen from any game screen.
+  if(!TV&&v.status!=="lobby"&&store.get("pt-player-"+code)){const me=el("a","\u2190 My player screen","btn alt keep");me.href="/j/"+code;me.style.cssText="position:fixed;right:12px;bottom:12px;width:auto;margin:0;padding:10px 16px;font-size:.9rem;z-index:5";app.append(me)}
   tickTimers();music();
 }
 function campaignSetup(){
