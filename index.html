@@ -13,9 +13,12 @@
   <button id="join" style="font-size:1.4rem;padding:20px">Join a Game</button>
   <div class="err" id="err"></div>
   <a class="btn alt" href="/games">Host a Game</a>
+  <p class="small">Share this link so friends can play:</p>
+  <div id="share"></div>
 </main>
 <script>
 const code=$("#code");
+$("#share").append(linkBox(location.origin+"/"));
 async function go(){
   const c=code.value.trim().toUpperCase();
   if(c.length!==4){$("#err").textContent="Enter the 4-letter room code";return}

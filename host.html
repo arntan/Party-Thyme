@@ -80,6 +80,7 @@ function lobby(){
   if(!drawQR(cv,url)){cv.remove();left.prepend(el("div",url,"small"))}
   right.append(
     el("h2","Scan to join, or go to "+location.host+" and enter the code"),
+    linkBox(url),
     ...(ui.lobbyPlayers?[]:[el("h2",v.players.length?"Players ("+v.players.length+")":"Waiting for players")]),
     el("p",v.game.blurb||"","small"));
   const chips=el("div","","chips");
