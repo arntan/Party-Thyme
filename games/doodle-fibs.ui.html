@@ -1,0 +1,162 @@
+<style>
+/* Doodle Fibs only: cocoa brown, cream, tangerine and teal. */
+html.game-doodle-fibs{--bg:#2a1608;--ink:#fff6e0;--y:#ffa62b;--t:#35d0c2;--p:#e8590c;--b:#1b6b66}
+.df-draw{position:relative;width:min(100%,58vh*1.3333);aspect-ratio:4/3;margin:0 auto;background:#fffdf6;border-radius:10px;overflow:hidden;flex:none}
+.df-draw canvas{width:100%;height:100%;display:block;touch-action:none}
+.df-host .df-draw{width:min(100%,52vh*1.3333)}
+.df-tools{display:flex;flex-direction:column;gap:.4em;align-items:center}
+.df-tools .row{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.df-tools .sw{border-radius:50%;border:3px solid #ffffff66;min-width:0}
+.df-tools .sw.on{border-color:#fff;box-shadow:0 0 0 3px var(--y)}
+.df-tools button{padding:.35em .7em;font-size:.85rem;margin:0;width:auto;flex:none;display:inline-block}
+.df-tools .sw{width:32px;height:32px;padding:0}
+.df-tools .go{width:100%;font-size:1rem;padding:.6em}
+.df-tools{width:100%}
+.df-tools button.on{outline:3px solid var(--y)}
+.df-prompt{font-size:1.3em;font-weight:900;color:var(--y);text-align:center}
+.df-split{display:flex;gap:1.2vw;align-items:flex-start;justify-content:center;width:100%}
+.df-split>.pk-col{flex:1;min-width:0}
+.df-opt b{color:var(--y)}
+@media (orientation:landscape) and (max-height:500px){
+  .df-draw{width:min(56vw,62vh*1.3333)}
+  .df-padrow{display:flex;gap:2vw;align-items:flex-start}
+  .df-padrow .df-tools{width:auto;flex:1}
+}
+</style>
+<script>
+(function(){
+const COLOURS=["#1b1b1b","#e63946","#f4a261","#ffd23f","#2a9d8f","#3a86ff","#9b5de5","#8d5a3b"],PAPER="#fffdf6";
+const cache={},waiting={};
+function paint(cv,data){
+  const c=cv.getContext("2d");c.fillStyle=PAPER;c.fillRect(0,0,800,600);
+  if(!data)return;
+  let d;try{d=JSON.parse(data)}catch(e){return}
+  c.lineCap=c.lineJoin="round";
+  for(const s of d.s){
+    c.strokeStyle=s[0]===8?PAPER:COLOURS[s[0]];c.fillStyle=c.strokeStyle;c.lineWidth=s[1];
+    c.beginPath();c.moveTo(s[2],s[3]);
+    if(s.length<=4){c.arc(s[2],s[3],s[1]/2,0,7);c.fill();continue}
+    for(let i=4;i<s.length;i+=2)c.lineTo(s[i],s[i+1]);
+    c.stroke();
+  }
+}
+function drawingEl(ref){
+  const w=el("div","","df-draw"),cv=document.createElement("canvas");cv.width=800;cv.height=600;w.append(cv);
+  paint(cv,cache[ref]||null);
+  if(!cache[ref]){(waiting[ref]=waiting[ref]||[]).push(cv);if(waiting[ref].length===1)api.send({type:"blob",id:ref})}
+  return w;
+}
+window.addEventListener("pt-blob",e=>{const m=e.detail;cache[m.id]=m.data;(waiting[m.id]||[]).forEach(cv=>paint(cv,m.data));delete waiting[m.id]});
+
+let pad=null,padKey="";
+function makePad(){
+  const cv=document.createElement("canvas");cv.width=800;cv.height=600;
+  const st={strokes:[],redo:[],colour:0,size:8,tool:"pen",cur:null,last:null};
+  const wrap=el("div","","df-draw");wrap.append(cv);
+  const render=()=>paint(cv,JSON.stringify({s:st.strokes}));
+  const map=e=>{const r=cv.getBoundingClientRect();return [Math.max(0,Math.min(800,Math.round((e.clientX-r.left)/r.width*800))),Math.max(0,Math.min(600,Math.round((e.clientY-r.top)/r.height*600)))]};
+  const seg=(a,b)=>{const c=cv.getContext("2d");c.lineCap=c.lineJoin="round";c.strokeStyle=st.cur[0]===8?PAPER:COLOURS[st.cur[0]];c.lineWidth=st.cur[1];c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()};
+  cv.onpointerdown=e=>{
+    e.preventDefault();cv.setPointerCapture(e.pointerId);
+    const p=map(e);st.cur=[st.tool==="eraser"?8:st.colour,st.tool==="eraser"?st.size*2:st.size,p[0],p[1]];st.last=p;
+    const c=cv.getContext("2d");c.fillStyle=st.cur[0]===8?PAPER:COLOURS[st.cur[0]];c.beginPath();c.arc(p[0],p[1],st.cur[1]/2,0,7);c.fill();
+  };
+  cv.onpointermove=e=>{
+    if(!st.cur)return;e.preventDefault();
+    for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){
+      const p=map(ev);if(Math.hypot(p[0]-st.last[0],p[1]-st.last[1])<3)continue;
+      seg(st.last,p);st.cur.push(p[0],p[1]);st.last=p;
+    }
+  };
+  const end=()=>{
+    if(!st.cur)return;
+    if(st.cur.length===4)st.cur.push(st.cur[2],st.cur[3]);
+    if(st.cur.length>4&&(st.last[0]!==st.cur[st.cur.length-2]||st.last[1]!==st.cur[st.cur.length-1]))st.cur.push(st.last[0],st.last[1]);
+    st.strokes.push(st.cur);st.cur=null;st.redo=[];refresh();
+  };
+  cv.onpointerup=cv.onpointercancel=end;cv.oncontextmenu=e=>e.preventDefault();
+  const undo=el("button","Undo","alt"),redo=el("button","Redo","alt"),clr=el("button","Clear","alt");
+  undo.onclick=()=>{if(st.strokes.length){st.redo.push(st.strokes.pop());render();refresh()}};
+  redo.onclick=()=>{if(st.redo.length){st.strokes.push(st.redo.pop());render();refresh()}};
+  clr.onclick=()=>{if(st.strokes.length){st.redo=[];st.strokes=[];render();refresh()}};
+  function refresh(){undo.disabled=!st.strokes.length;redo.disabled=!st.redo.length;clr.disabled=!st.strokes.length}
+  const sw=el("div","","row"),swatches=[];
+  COLOURS.forEach((c,i)=>{const b=el("button","","sw");b.style.background=c;b.setAttribute("aria-label","Colour "+(i+1));b.onclick=()=>{st.colour=i;st.tool="pen";sync()};swatches.push(b);sw.append(b)});
+  const eraser=el("button","Eraser","alt"),sizes=[["S",4],["M",8],["L",18]].map(([l,n])=>{const b=el("button",l,"alt");b.onclick=()=>{st.size=n;sync()};b.dataset.n=n;return b});
+  eraser.onclick=()=>{st.tool=st.tool==="eraser"?"pen":"eraser";sync()};
+  function sync(){swatches.forEach((b,i)=>b.classList.toggle("on",st.tool==="pen"&&st.colour===i));eraser.classList.toggle("on",st.tool==="eraser");sizes.forEach(b=>b.classList.toggle("on",Number(b.dataset.n)===st.size))}
+  const tools=el("div","","df-tools"),r1=el("div","","row"),r2=el("div","","row");
+  r1.append(eraser,...sizes);r2.append(undo,redo,clr);tools.append(sw,r1,r2);
+  paint(cv,null);refresh();sync();
+  return {wrap,tools,data:()=>JSON.stringify({w:800,h:600,s:st.strokes}),count:()=>st.strokes.length,sent:false};
+}
+
+function revealView(L){
+  const w=el("div","","pk-col");
+  const row=el("div","","df-split");
+  const left=el("div","","pk-col");left.append(drawingEl(L.ref),el("div","Drawn by "+L.drawer,"small"));
+  const right=el("div","","pk-col");
+  right.append(el("div","The real title: "+L.prompt,"pk-big"));
+  L.options.forEach(o=>{
+    const c=el("div","","pk-card"+(o.real?" win":""));
+    c.append(el("div",(o.real?"\u2705 ":"")+o.text,"ck-ans"));
+    const bits=[];
+    if(!o.real)bits.push("Fib by "+o.by.join(" & "));
+    bits.push(o.picked.length?"Picked by "+o.picked.join(", "):"Nobody picked this");
+    c.append(el("div",bits.join("  |  "),"small"));right.append(c);
+  });
+  const p=L.points.map(x=>x.name+" +"+x.pts).join("  |  ");
+  if(p)right.append(el("div",p,"small pk-pts"));
+  row.append(left,right);w.append(row);return w;
+}
+function optionsView(g,pick){
+  return PK.opts(g.options.map(o=>({id:o.i,label:o.text,disabled:o.own})),{picked:g.mine,onPick:pick});
+}
+const cfg={
+  id:"doodle-fibs",name:"Doodle Fibs",
+  rules:["Some players get a secret prompt to draw. Do your best!","For each doodle, everyone else writes a fake title. Then you all try to pick the real one.","Pick the real title: 300 points. Fool someone with your fib: 150 each. Drawers earn points when people guess right."],
+  title:g=>({draw:"Draw!",fib:"Write a fake title",pick:"Which title is real?",reveal:"The real title"}[g.phase]||""),
+  sub:g=>"Round "+g.round+" of "+g.rounds+(g.drawing?"  |  Doodle "+g.drawing.n+" of "+g.drawing.total:""),
+  hostBody(g){
+    const w=el("div","","pk-col df-host");
+    if(g.phase==="draw"){w.append(PK.big("Drawing time: "+g.drawerNames.join(", ")),PK.progress(g));return w}
+    if(g.phase==="reveal")return revealView(g.last);
+    const row=el("div","","df-split");
+    const left=el("div","","pk-col");left.append(drawingEl(g.drawing.ref),el("div","Drawn by "+g.drawing.drawer,"small"));
+    const right=el("div","","pk-col");
+    if(g.phase==="fib")right.append(PK.big("Write a fake title on your phone!"));
+    else g.options.forEach(o=>{const c=el("div","","pk-card");c.append(el("div",o.text,"ck-ans"));right.append(c)});
+    right.append(PK.progress(g));row.append(left,right);w.append(row);return w;
+  },
+  playerBody(g,me){
+    const w=el("div","","pk-col");
+    if(g.phase==="draw"){
+      if(!g.isDrawer){w.append(PK.note("Others are drawing. Get ready to fib!"),PK.progress(g));return w}
+      if(g.mine.done){w.append(PK.note("Drawing handed in. Nice!"),PK.progress(g));return w}
+      if(!pad||padKey!==g.round){pad=makePad();padKey=g.round}
+      w.append(el("div","Draw: "+g.mine.prompt,"df-prompt"));
+      const row=el("div","","df-padrow");row.append(pad.wrap,pad.tools);w.append(row);
+      if(!pad.btn){
+        pad.msg=PK.msgLine();pad.btn=el("button","Hand in drawing","go");
+        pad.btn.onclick=()=>{if(!pad.count()){pad.msg.flash("Draw something first");return}pad.btn.disabled=true;PK.send({type:"draw",data:pad.data()});setTimeout(()=>{pad.btn.disabled=false},2500)};
+      }
+      pad.tools.append(pad.msg,pad.btn);w.append(PK.progress(g));return w;
+    }
+    if(g.phase==="reveal"){w.append(revealView(g.last));return w}
+    w.append(drawingEl(g.drawing.ref));
+    if(g.isDrawer){w.append(PK.note("That's your doodle! Everyone is fibbing about it."),PK.progress(g));return w}
+    if(g.phase==="fib"){
+      if(g.mine){w.append(PK.note("Your fib: "+g.mine),PK.progress(g));return w}
+      const box=PK.box("fib:"+g.ri,"t",{lines:1,max:40,placeholder:"A believable fake title"});
+      const msg=PK.msgLine(),b=el("button","Send fib");
+      b.onclick=()=>{const t=box.value.trim();if(!t){msg.flash("Write a fake title first");return}b.disabled=true;PK.send({type:"fib",text:t});setTimeout(()=>{b.disabled=false},2500)};
+      w.append(el("div","What is this a drawing of? Make something up that sounds real.","small"),box,msg,b,PK.progress(g));return w;
+    }
+    w.append(optionsView(g,i=>PK.send({type:"pick",i})));
+    w.append(g.mine!==null?PK.note("Pick locked in."):el("div","Tap the title you think is real","small"),PK.progress(g));
+    return w;
+  },
+};
+GameUI["doodle-fibs"]=PK.ui(cfg);
+})();
+</script>

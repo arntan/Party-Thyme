@@ -20,6 +20,21 @@ const AUTO = {
     if (await b.count() && !(await p.locator(".pk-opts button.sel").count())) { await b.first().click(); return true; }
     return false;
   },
+  "doodle-fibs": async (p) => {
+    const cv = p.locator(".df-padrow canvas");
+    if (await cv.count()) {
+      await p.screenshot({ path: "/home/claude/tools/shots/doodle-pad-" + p.viewportSize().width + ".png" });
+      const bb = await cv.first().boundingBox();
+      await p.mouse.move(bb.x + bb.width * 0.2, bb.y + bb.height * 0.3); await p.mouse.down();
+      await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height * 0.6, { steps: 8 }); await p.mouse.up();
+      await p.locator("button:has-text('Hand in drawing')").first().click(); await p.waitForTimeout(300); return true;
+    }
+    const inp = p.locator(".pk input[type=text], .pk input:not([type])");
+    if (await inp.count()) { await inp.first().fill("A lonely moustache"); await p.locator("button:has-text('Send fib')").first().click(); return true; }
+    const b = p.locator(".pk-opts button:not([disabled])");
+    if (await b.count() && !(await p.locator(".pk-opts button.sel").count())) { await b.first().click(); return true; }
+    return false;
+  },
   "comeback-kings": async (p) => {
     const ta = p.locator(".pk textarea");
     if (await ta.count()) { const t = ta.first(); if (!(await t.inputValue())) await t.fill("A very confused llama"); await p.locator("button:has-text('Submit answer')").first().click(); return true; }

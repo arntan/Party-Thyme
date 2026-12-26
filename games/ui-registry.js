@@ -7,5 +7,6 @@ import telephonePictionary from "./telephone-pictionary.ui.html";
 import mostLikelyTo from "./most-likely-to.ui.html";
 import comebackKings from "./comeback-kings.ui.html";
 import alienAmongUs from "./alien-among-us.ui.html";
+import doodleFibs from "./doodle-fibs.ui.html";
 
-export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo, comebackKings, alienAmongUs].join("\n");
+export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo, comebackKings, alienAmongUs, doodleFibs].join("\n");

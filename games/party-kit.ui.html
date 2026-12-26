@@ -50,7 +50,7 @@ function opts(items,o){
   o=o||{};const w=el("div","","pk-opts");
   items.forEach(it=>{
     const b=el("button",it.label,(o.picked===it.id?"sel ":"")+(it.cls||""));
-    b.disabled=!!o.disabled||(o.picked!=null&&o.picked!==it.id&&o.lock!==false&&o.picked!=="");
+    b.disabled=!!o.disabled||!!it.disabled||(o.picked!=null&&o.picked!==it.id&&o.lock!==false&&o.picked!=="");
     b.onclick=()=>o.onPick&&o.onPick(it.id);
     w.append(b);
   });
