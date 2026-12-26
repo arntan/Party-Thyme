@@ -81,11 +81,11 @@ test("dummy game can start, accept player actions and report results", () => {
   assert.deepEqual(dummy.getResults(state, players).placements[0], { playerId: "p1", score: 2, place: 1 });
 });
 
-test("game catalogue registers the dummy module without changing platform routing", () => {
+test("game catalogue registers the dummy module (hidden) without changing platform routing", () => {
   assert.equal(getGame("contract-check"), dummy);
   assert.equal(getGame("inconvenient-truths"), truths);
   assert.ok(listGames().some(game => game.id === "inconvenient-truths"));
-  assert.ok(listGames().some(game => game.id === "contract-check"));
+  assert.ok(!listGames().some(game => game.id === "contract-check"), "the test game is hidden from the launcher");
 });
 
 

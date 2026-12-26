@@ -9,7 +9,8 @@ const modules = [inconvenientTruths, contractCheck, telephonePictionary];
 for (const game of modules) validateGameModule(game);
 
 const byId = new Map(modules.map(game => [game.manifest.id, game]));
-const visible = new Set(["inconvenient-truths", "contract-check", "telephone-pictionary"]);
+// contract-check is the platform test game: registered (tests use it) but hidden from the launcher.
+const visible = new Set(["inconvenient-truths", "telephone-pictionary"]);
 
 export function getGame(id) {
   return byId.get(id) || null;
