@@ -128,7 +128,8 @@ function ui(cfg){
       const body=el("div","","pk-body");body.append(cfg.hostBody(g));app.append(body);
       const bottom=el("div","","bottom"),bar=el("div","","ctlbar pk-bar");
       const skip=el("button","Skip ahead","alt");skip.onclick=()=>send({type:"skip"});
-      bar.append(skip,holdBtn("Hold to end game",()=>send({type:"end"})));
+      if(!cfg.canSkip||cfg.canSkip(g))bar.append(skip);
+      bar.append(holdBtn("Hold to end game",()=>send({type:"end"})));
       if(cfg.hostExtra){const x=cfg.hostExtra(g);if(x)bar.append(x)}
       bottom.append(bar);if(typeof mb!=="undefined")bottom.append(mb);app.append(bottom);
     },

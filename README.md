@@ -61,3 +61,19 @@ Two independent guessers see only the final drawing. Scoring is per matching fie
 - Code: `games/telephone-pictionary.js` (logic) and `games/telephone-pictionary/` (assignment in `plan.js`, matching in `matching.js` + `dictionary.js`, scoring, drawing validation). UI: `games/telephone-pictionary.ui.html`.
 - Adjective suggestions and accepted similar words come from `games/telephone-pictionary/data/adjectives.csv`. After editing it run `node scripts/build-adjectives.mjs` to regenerate `adjectives.js` (a test fails if they drift apart).
 - Tests: `npm test`. Load test against a running `wrangler dev`: `node e2e/telephone-scale.mjs 99 0 http://127.0.0.1:8799`. Browser test: `node e2e/telephone-ui.mjs`.
+
+## Party games (the quick five)
+
+Five short games share a small helper kit (`games/party-kit/` for the server side, `games/party-kit.ui.html` for the screens). Each game still owns its own rules, state, screens and colours; the platform files do not name them.
+
+| Game | Players | Idea | Colours |
+| --- | --- | --- | --- |
+| Most Likely To | 3 to 20 | Vote for who fits each prompt; points for votes and for voting with the crowd | charcoal / mint / coral |
+| Comeback Kings | 3 to 20 | Write funny answers, two go head to head, the room votes | plum / hot pink / purple |
+| Alien Among Us | 4 to 12 | One word clues, find the alien who does not know the place | indigo / lime / orange |
+| Doodle Fibs | 3 to 12 | Draw a prompt, write fake titles, spot the real one | cocoa / tangerine / teal |
+| Munch Mob | 2 to 8 | Step-based maze chase: pellets, ghosts, power pellets (about 0.6 s per move) | black / yellow / neon blue |
+
+Tests: `npm test` covers every game with simulated players (`tests/party-*.test.js`). Browser check for one game against a running `wrangler dev`:
+`node e2e/party-ui.mjs <game-id> [bots] [baseUrl] [outDir]` (checks palette, 16:9 host fit, phone portrait and landscape, final leaderboard, rematch, browser errors, and saves screenshots).
+Not covered: real phones, real network latency, large rooms for Munch Mob (limited to 8 players by design).

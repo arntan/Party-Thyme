@@ -8,5 +8,6 @@ import mostLikelyTo from "./most-likely-to.ui.html";
 import comebackKings from "./comeback-kings.ui.html";
 import alienAmongUs from "./alien-among-us.ui.html";
 import doodleFibs from "./doodle-fibs.ui.html";
+import munchMob from "./munch-mob.ui.html";
 
-export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo, comebackKings, alienAmongUs, doodleFibs].join("\n");
+export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo, comebackKings, alienAmongUs, doodleFibs, munchMob].join("\n");

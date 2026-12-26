@@ -35,6 +35,11 @@ const AUTO = {
     if (await b.count() && !(await p.locator(".pk-opts button.sel").count())) { await b.first().click(); return true; }
     return false;
   },
+  "munch-mob": async (p) => {
+    const b = p.locator(".mm-pad button");
+    if (await b.count()) { await b.nth(Math.floor(Math.random() * 4)).click(); return true; }
+    return false;
+  },
   "comeback-kings": async (p) => {
     const ta = p.locator(".pk textarea");
     if (await ta.count()) { const t = ta.first(); if (!(await t.inputValue())) await t.fill("A very confused llama"); await p.locator("button:has-text('Submit answer')").first().click(); return true; }
