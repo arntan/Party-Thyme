@@ -116,6 +116,12 @@ function room(n, { spectators = 0, pace = 2 } = {}) {
   return { players, state, cfg, get now() { return now; }, tick(ms) { now += ms; tp.advance(state, players, now); }, begin() { return tp.begin(state, players, cfg, now); },
     send(id, m, role = "player") { return tp.handle(state, players, cfg, { role, id }, m, now); } };
 }
+// What a well-behaved player types: their own words in round 0 (with the dealt locked words), then the chain's original phrase back.
+const defaultFields = (t, r) => {
+  if (r.state.ri > 0) return r.state.chains[t.c].items[0].fields;
+  const L = r.state.locks[t.pid];
+  return WORDS.map((w, i) => (L.idx.includes(i) ? L.words[L.idx.indexOf(i)] : w));
+};
 const tasksOf = (r) => r.state.tasks.filter((t) => t.status === "pending");
 function playAll(r, { skip = () => false, answer = null } = {}) {
   let guard = 0;
@@ -123,7 +129,7 @@ function playAll(r, { skip = () => false, answer = null } = {}) {
     let skipped = false;
     for (const t of tasksOf(r)) {
       if (skip(t, r)) { skipped = true; continue; }
-      const m = t.kind === "draw" ? { type: "submit", data: DRAWING } : { type: "submit", fields: answer ? answer(t, r) : WORDS.map((w, i) => (r.state.ri === 0 ? w : w)) };
+      const m = t.kind === "draw" ? { type: "submit", data: DRAWING } : { type: "submit", fields: answer ? answer(t, r) : defaultFields(t, r) };
       const err = r.send(t.pid, m);
       assert.equal(err, undefined, "submit error: " + err);
     }
@@ -155,17 +161,20 @@ test("host (no privileged data) and TV views never contain phrases or drawings d
   const r = room(6); r.begin();
   for (const t of tasksOf(r)) r.send(t.pid, { type: "submit", fields: ["secretword", "hiddenthing", "running", "the", "mystery"] });
   const blob = JSON.stringify([tp.view(r.state, r.players, { role: "host" }), tp.view(r.state, r.players, { role: "tv" })]);
-  assert.ok(!/secretword|hiddenthing|mystery/.test(blob.replace(/"suggest":\[[^\]]*\]/g, "")), "no phrase text leaks");
+  assert.ok(!/secretword|hiddenthing|mystery/.test(blob.replace(/"locks":\{[^}]*\}/g, "")), "no phrase text leaks");
 });
 
 test("a player only sees the immediately preceding contribution, never earlier ones", () => {
   const r = room(8); r.begin();
-  const seen = new Set(), phrases = {};
-  for (const t of tasksOf(r)) { const f = [t.pid + "a", "n", "v", "c", "m"]; phrases[t.c] = f[0]; r.send(t.pid, { type: "submit", fields: f }); }
+  const phrases = {}, slot = {};
+  for (const t of tasksOf(r)) { // a unique marker word in a box that was not dealt as a locked word
+    const fi = [0, 1, 2, 4].find((i) => !r.state.locks[t.pid].idx.includes(i)), f = ["n", "n", "v", "c", "m"];
+    f[fi] = t.pid + "zq"; phrases[t.c] = f[fi]; slot[t.c] = fi; r.send(t.pid, { type: "submit", fields: f });
+  }
   // round 1: draw. The drawer sees the phrase of the previous step only
   for (const t of tasksOf(r)) {
     const v = tp.view(r.state, r.players, { role: "player", id: t.pid });
-    assert.equal(v.my.kind, "draw"); assert.equal(v.my.src.type, "phrase"); assert.equal(v.my.src.fields[0], phrases[t.c]);
+    assert.equal(v.my.kind, "draw"); assert.equal(v.my.src.type, "phrase"); assert.equal(v.my.src.fields[slot[t.c]], phrases[t.c]);
     r.send(t.pid, { type: "submit", data: DRAWING });
   }
   for (const t of tasksOf(r)) {
@@ -388,4 +397,23 @@ test("connector is a free word: locked for later contributors, sent to them, and
   const t1 = tasksOf(r)[0];
   give(t1, { type: "submit", fields: ["x", "y", "z", "", "w"] }); // an empty connector is fine: it is filled in
   assert.equal(st.chains[t1.c].guesses.at(-1).fields[3], "her");
+});
+
+test("original phrase: two locked words per player (never the connector), one re-draw, server enforces them", () => {
+  const r = room(6); r.begin();
+  const t = tasksOf(r)[0], L = r.state.locks[t.pid], v1 = () => tp.view(r.state, r.players, { role: "player", id: t.pid }).my.locks;
+  assert.equal(L.idx.length, 2); assert.ok(!L.idx.includes(3)); assert.equal(v1().left, 1);
+  const before = [...L.words];
+  r.send(t.pid, { type: "reroll" });
+  assert.equal(v1().left, 0); assert.notDeepEqual(v1().words, before, "re-draw gives new words");
+  const after = [...v1().words];
+  r.send(t.pid, { type: "reroll" }); // no second re-draw
+  assert.deepEqual(v1().words, after);
+  const typed = ["aaa", "bbb", "ccc", "the", "eee"]; // tries to overwrite the locked words
+  assert.equal(r.send(t.pid, { type: "submit", fields: typed }), undefined);
+  const got = r.state.chains.find((c) => c.author === t.pid).items[0].fields;
+  L.idx.forEach((i, k) => assert.equal(got[i], after[k]));
+  [0, 1, 2, 3, 4].filter((i) => !L.idx.includes(i)).forEach((i) => assert.equal(got[i], typed[i]), "free boxes keep the writer's own words");
+  const host = JSON.stringify(tp.view(r.state, r.players, { role: "host", id: "h" }));
+  assert.ok(!host.includes('"locks"'), "host view has no dealt words");
 });

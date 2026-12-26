@@ -33,7 +33,7 @@ class Client {
     if (my.src && my.src.type === "draw") this.send({ type: "blob", id: my.src.ref });
     setTimeout(() => {
       if (my.kind === "draw") this.send({ type: "submit", data: DRAW });
-      else this.send({ type: "submit", fields: this.view.g.ri === 0 ? my.suggest : WORDS });
+      else this.send({ type: "submit", fields: WORDS });
       this.sent++;
     }, 20);
   }
@@ -61,7 +61,7 @@ await sleep(500);
 if (SPEC) check(host.view.players.filter((p) => p.spectator).length === SPEC, "mid-game joiners became spectators");
 // host sees no hidden content during play
 const leak = JSON.stringify(host.view.g);
-check(!/"fields"|"ref"|"suggest"/.test(leak), "host view carries no phrases or drawings during play"); if (/"fields"|"ref"|"suggest"/.test(leak)) log(leak.slice(0, 400));
+check(!/"fields"|"ref"|"locks"/.test(leak), "host view carries no phrases or drawings during play"); if (/"fields"|"ref"|"locks"/.test(leak)) log(leak.slice(0, 400));
 // one player drops and reconnects mid game: their turn is still there with the same task
 const dropper = players[1]; const before = dropper.view.g.my && dropper.view.g.my.id; dropper.ws.close(); await sleep(300); await dropper.open(dropper.token); await sleep(500);
 check(!!dropper.view.g.my ? dropper.view.g.my.id === before : true, "reconnected player keeps their turn (task " + before + ")");

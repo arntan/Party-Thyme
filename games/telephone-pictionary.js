@@ -27,7 +27,7 @@ export function validateConfig(config = {}) {
 export function create() {
   return {
     phase: "lobby", ri: 0, kind: "", deadline: 0, start: 0, paused: false, pausedAt: 0, pace: 2, time: null,
-    seed: 0, order: [], offsets: [], kinds: [], L: 0, chains: [], pub: [], tasks: [], requests: {}, suggest: {},
+    seed: 0, order: [], offsets: [], kinds: [], L: 0, chains: [], pub: [], tasks: [], requests: {}, locks: {},
     blobs: {}, blobN: 0, rev: null, revOrder: [], scores: {}, spectatorPts: {}, endedEarly: false, dropped: 0,
   };
 }
@@ -49,7 +49,11 @@ export function begin(state, players, config, now) {
   state.chains = plan.order.map((author, c) => ({ c, author, items: [], guesses: [], spec: [], log: [] }));
   const rng = makeRng(state.seed + 7);
   state.pub = shuffled(plan.order.map((_, c) => c), rng); // public chain numbers are shuffled so a number does not reveal its author
-  for (const id of plan.order) state.suggest[id] = suggest(rng);
+  // Each player is dealt two locked words for their original phrase (never the connector); they may re-draw them once.
+  for (const id of plan.order) {
+    const idx = shuffled([0, 1, 2, 4], rng).slice(0, 2).sort();
+    state.locks[id] = { idx, words: idx.map((i) => suggestOne(rng, i, null)), left: 1 };
+  }
   for (const id of plan.order) state.scores[id] = 0;
   startRound(state, players, 0, now);
 }
@@ -179,8 +183,8 @@ export function handle(state, players, config, me, m, now) {
   if (me.role !== "player" || !self) return;
   if (m.type === "moreTime" && playing && !state.paused) { const t = taskOf(state, me.id); if (t && !t.spec) state.requests[me.id] = now; return; }
   if (m.type === "reroll" && playing && state.ri === 0 && taskOf(state, me.id)) {
-    const i = Number(m.i);
-    if (Number.isInteger(i) && i >= 0 && i < 5) state.suggest[me.id][i] = suggestOne(Math.random, i, state.suggest[me.id][i]);
+    const L = state.locks[me.id];
+    if (L && L.left > 0) { L.words = L.idx.map((i, k) => suggestOne(Math.random, i, L.words[k])); L.left--; }
     return;
   }
   if (m.type === "submit") return submit(state, players, me, m, now);
@@ -240,7 +244,11 @@ function submit(state, players, me, m, now) {
   } else {
     // The connector is a free word chosen by the original writer: everyone after them gets it locked in and it never scores.
     let input = m.fields;
-    if (chain.items.length) { input = Array.isArray(m.fields) ? [...m.fields] : []; input[LOCKED] = chain.items[0].fields[LOCKED]; }
+    if (!chain.items.length) { // the original phrase: the two locked words are enforced, the rest is the writer's own
+      const L = state.locks[me.id];
+      input = Array.isArray(m.fields) ? [...m.fields] : [];
+      if (L) L.idx.forEach((i, k) => { input[i] = L.words[k]; });
+    } else { input = Array.isArray(m.fields) ? [...m.fields] : []; input[LOCKED] = chain.items[0].fields[LOCKED]; }
     const r = cleanFields(input);
     if (r.error) return r.error;
     if (t.kind === "write") chain.items.push({ by: me.id, kind: "write", fields: r.fields, ri: state.ri });
@@ -271,7 +279,7 @@ export function view(state, players, me) {
       out.deadline = mine.end + (mine.spec ? 0 : mine.extra); out.start = mine.start;
       out.my = { id: state.ri + ":" + me.id, kind: mine.kind, spec: mine.spec, src: mine.src, requested: !!state.requests[me.id], chain: pubNo(state, mine.c) };
       if (mine.kind !== "draw" && chain.items.length) out.my.lock = chain.items[0].fields[LOCKED];
-      if (state.ri === 0) out.my.suggest = state.suggest[me.id];
+      if (state.ri === 0 && state.locks[me.id]) out.my.locks = state.locks[me.id];
       if (!mine.spec) out.my.strip = strip(state, chain, names);
     }
     const tasks = state.tasks.filter((t) => !t.spec);
@@ -360,7 +368,7 @@ export function botMessages(state, players, bot) {
     for (let k = 0; k < 4; k++) { const x = 100 + rnd(600), y = 100 + rnd(400); s.push([rnd(8), 6 + rnd(10), x, y, x + rnd(120), y + rnd(120), x + rnd(200), y + rnd(80)]); }
     return [{ type: "submit", data: JSON.stringify({ w: 800, h: 600, s }) }];
   }
-  const fields = state.ri === 0 ? state.suggest[bot.id] : VOCAB.map((l) => l[rnd(l.length)]);
+  const fields = VOCAB.map((l) => l[rnd(l.length)]); // the server swaps in a bot's locked words on submit
   return [{ type: "submit", fields }];
 }
 export function botDelay() { return 800 + Math.random() * 1700; }

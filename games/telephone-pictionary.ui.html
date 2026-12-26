@@ -173,21 +173,20 @@ function makePad(){
 
 // ---- writing form (player) ----
 const forms={};
-function makeForm(suggest,lock){
-  const inputs=[],dirty=[];
+// locks: {idx,words,left} the two words dealt for the original phrase; lock: the connector carried forward on later steps.
+function makeForm(locks,lock){
+  const inputs=[];
   const box=el("div","","tp-form");
   LABELS.forEach((l,i)=>{
-    const locked=lock&&i===3,lab=el("label","",locked?"lock":""),head=el("div","","lh"),inp=el("input");
-    head.append(el("span",locked?"\u{1F512} "+"Free word":l.split(" (")[0]));
+    const conn=lock&&i===3,dealt=locks&&locks.idx.includes(i),fixed=conn||dealt,lab=el("label","",conn?"lock":""),head=el("div","","lh"),inp=el("input");
+    head.append(el("span",conn?"\u{1F512} Free word":dealt?"\u{1F512} "+l.split(" (")[0]:l.split(" (")[0]));
     inp.maxLength=15;inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label",l);
-    if(locked){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1;inp.setAttribute("aria-label","Connector (locked)")}
-    else{
-      if(suggest){inp.value=suggest[i];const d=el("button","\u{1F3B2}","alt dice");d.type="button";d.setAttribute("aria-label","Another "+l+" suggestion");d.onclick=()=>{dirty[i]=false;api.send({type:"reroll",i})};head.append(d)}
-      inp.oninput=()=>{dirty[i]=true};
-    }
+    if(conn){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1}
+    else if(dealt){inp.value=locks.words[locks.idx.indexOf(i)];inp.readOnly=true;inp.tabIndex=-1}
+    else inp.placeholder=i===3?"a, the, her...":"your word";
     lab.append(head,inp);box.append(lab);inputs.push(inp);
   });
-  return {box,inputs,dirty,values:()=>inputs.map(x=>x.value.trim()),setSuggest(s){if(!s)return;s.forEach((w,i)=>{if(!dirty[i]&&!inputs[i].readOnly&&inputs[i].value!==w)inputs[i].value=w})}};
+  return {box,inputs,values:()=>inputs.map(x=>x.value.trim()),setLocks(L){if(!L)return;L.idx.forEach((i,k)=>{if(inputs[i].value!==L.words[k])inputs[i].value=L.words[k]})}};
 }
 
 // ---- reveal (host, TV, players and spectators all see the same thing) ----
@@ -390,11 +389,12 @@ function playerScreen(me,key){
     panel.append(el("div","Draw this phrase","small"),phraseEl(my.src.fields,null,true),pad.tools);
     const go=el("button","Submit drawing","go");go.onclick=()=>{if(!pad.count()){app.prepend(el("div","Draw something first","err"));return}send({type:"submit",data:pad.data()});go.disabled=true};panel.append(go);
   }else{
-    let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.suggest,my.lock)}
-    f.setSuggest(my.suggest);
+    let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.locks,my.lock)}
+    f.setLocks(my.locks);
     const solo=!(my.src&&my.src.type==="draw"),tgt=solo?mainCol:panel;
     if(!solo){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
-    else{mainCol.classList.add("solo");tgt.append(el("div","Write a phrase: the other players will draw it. Use the suggestions or type your own. The connector is a free word and never scores.","small"))}
+    else{mainCol.classList.add("solo");tgt.append(el("div","Two words are dealt to you (locked). Write the other words yourself. The connector (a, the, her...) is free and never scores.","small"));
+      if(my.locks){const rd=el("button","\u{1F3B2} Re-draw the locked words ("+my.locks.left+" left)","alt");rd.style.cssText="width:auto;margin:0;align-self:center;padding:.4em 1em;font-size:.85rem";rd.disabled=!my.locks.left;rd.onclick=()=>send({type:"reroll"});tgt.append(rd)}}
     tgt.append(f.box);
     const go=el("button",my.kind==="guess"?"Submit guess":"Submit","go");
     go.onclick=()=>{const vals=f.values();if(vals.some(x=>!x)){app.prepend(el("div","Fill in all five boxes","err"));return}send({type:"submit",fields:vals});go.disabled=true};
