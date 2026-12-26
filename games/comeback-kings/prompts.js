@@ -1,0 +1,25 @@
+export const PROMPTS = [
+  "The worst name for a pet goldfish", "A terrible slogan for a funeral home", "What you should never say to a police officer",
+  "The least helpful thing a GPS could say", "A bad excuse for being late to work", "The worst superpower to have",
+  "Something you should not put in a microwave", "A rejected flavour of ice cream", "The worst thing to find in your soup",
+  "A strange thing to bring to a first date", "What the dog is really thinking", "A terrible name for a boat",
+  "The worst advice a grandparent could give", "Something a robot would complain about", "A very bad theme for a birthday party",
+  "The worst thing to hear from your pilot", "A sign you have eaten too much cheese", "A weird rule at a very strict school",
+  "What the moon says about us", "The worst job for someone who hates mornings", "An awkward thing to yell in a library",
+  "A terrible name for a perfume", "What a cat would put on its CV", "The worst thing to say at a wedding",
+  "A bad idea for a theme park ride", "A surprising ingredient in grandma's famous cake", "The title of a very boring movie",
+  "Something you should not do on a first day at a new job", "What aliens would find strange about humans", "A bad name for a rock band",
+  "The most useless gadget ever invented", "A terrible thing to whisper to a stranger in a lift", "The worst thing to wear to a job interview",
+  "What the pigeon is plotting", "A very unhelpful sign at the airport", "An embarrassing ringtone to have in a meeting",
+  "The worst name for a restaurant", "A poor choice for a mascot", "What your phone would say if it could talk",
+  "A strange thing to collect", "The worst way to start a speech", "Something a ghost would complain about",
+  "An unlikely Olympic sport", "The worst topping for a pizza", "A bad thing to say when meeting the in-laws",
+  "What a snail would say at the finish line", "A terrible tagline for a toothpaste", "The least comforting thing a doctor can say",
+  "Why the chicken really crossed the road", "A secret talent nobody wants to see",
+];
+export const ANSWERS = [
+  "Soggy toast", "My mother-in-law", "A very angry duck", "Nobody knows", "Sir Fluffington", "Free hugs", "Too much glitter",
+  "Banana surprise", "Please stop", "Gary", "Definitely a goose", "Whatever Dave said", "The wrong door", "Extra cheese",
+  "A bag of regret", "Ten tiny horses", "Mild panic", "Spaghetti hands", "A confused llama", "Karen's casserole",
+  "Pure chaos", "Wet socks", "A haunted toaster", "My neighbour's cat", "Awkward silence",
+];

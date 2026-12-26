@@ -21,6 +21,7 @@ export function play(r, { idle = [], maxSteps = 20000, onStep } = {}) {
   let steps = 0;
   while (r.state.phase !== "final" && steps++ < maxSteps) {
     let acted = false;
+    onStep?.(r);
     for (const p of r.players) {
       if (idle.includes(p.id)) continue;
       for (const m of r.mod.botMessages?.(r.state, r.players, p) || []) { const err = r.send(p.id, m); if (typeof err !== "string") acted = true; }

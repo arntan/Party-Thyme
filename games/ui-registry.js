@@ -5,5 +5,6 @@ import inconvenientTruths from "./inconvenient-truths.ui.html";
 import contractCheck from "./test-game.ui.html";
 import telephonePictionary from "./telephone-pictionary.ui.html";
 import mostLikelyTo from "./most-likely-to.ui.html";
+import comebackKings from "./comeback-kings.ui.html";
 
-export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo].join("\n");
+export default [partyKit, inconvenientTruths, contractCheck, telephonePictionary, mostLikelyTo, comebackKings].join("\n");
