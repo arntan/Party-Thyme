@@ -1,0 +1,72 @@
+<style>
+/* Comeback Kings only: hot pink, purple and white. */
+html.game-comeback-kings{--bg:#3d0a3a;--ink:#fff1fa;--y:#ff6ec7;--t:#c9a7ff;--p:#e0197d;--b:#6a2fb5}
+.ck-ans{font-size:1.25em;font-weight:800;overflow-wrap:anywhere}
+.ck-vs{font-weight:900;color:var(--y);font-size:1.4em}
+.ck-who{font-size:.8em;opacity:.85;margin-top:.3em}
+.ck-prompt{font-weight:900;font-size:1.1em;color:var(--y);margin-bottom:.4em}
+</style>
+<script>
+(function(){
+function answerCard(a,hideName){
+  const c=el("div","","pk-card"+(a.win?" win":""));
+  c.append(el("div",a.text,"ck-ans"));
+  if(!hideName)c.append(el("div",(a.win?"\u{1F451} ":"")+a.name+"  |  "+a.votes+" vote"+(a.votes===1?"":"s")+(a.points?"  |  +"+a.points:""),"ck-who pk-pts"));
+  return c;
+}
+function revealView(L){
+  const w=el("div","","pk-col");
+  w.append(el("div",L.prompt,"pk-big"));
+  const row=el("div","","pk-row");
+  L.answers.forEach(a=>row.append(answerCard(a)));
+  w.append(row);
+  if(L.forfeit)w.append(PK.note("Only one answer came in, so it wins by default."));
+  if(L.mult>1)w.append(el("div","Round bonus: points x"+L.mult,"small"));
+  return w;
+}
+const cfg={
+  id:"comeback-kings",name:"Comeback Kings",
+  rules:["You get a silly prompt or two. Write your funniest answer.","Two answers go head to head. Everyone else votes for the best one.","100 points per vote. A shut-out wins a bonus. Rounds count for more as the game goes on."],
+  title:g=>g.phase==="write"?"Write your answers":g.phase==="vote"?"Vote for the best answer":"And the winner is...",
+  sub:g=>"Round "+g.round+" of "+g.rounds+(g.phase==="write"?"":"  |  Matchup "+g.n+" of "+g.total),
+  hostBody(g){
+    const w=el("div","","pk-col");
+    if(g.phase==="write"){w.append(PK.big("Everybody is writing funny answers..."),PK.progress(g));return w}
+    if(g.phase==="vote"){
+      w.append(el("div",g.prompt,"pk-big"));
+      const row=el("div","","pk-row");
+      g.options.forEach((t,i)=>{const c=el("div","","pk-card");c.append(el("div","Answer "+"AB"[i],"small"),el("div",t,"ck-ans"));row.append(c)});
+      w.append(row,PK.progress(g));return w;
+    }
+    return revealView(g.last);
+  },
+  playerBody(g,me){
+    const w=el("div","","pk-col");
+    if(g.phase==="write"){
+      const sc=g.phase+":"+g.ri;
+      if(!g.mine.length){w.append(PK.note("You sit this round out. Get ready to vote!"),PK.progress(g));return w}
+      g.mine.forEach(x=>{
+        const c=el("div","","pk-card");c.append(el("div",x.prompt,"ck-prompt"));
+        if(x.done){c.append(el("div","\u2713 "+x.text,"ck-ans"))}
+        else{
+          const box=PK.box(sc,"a"+x.m,{lines:2,max:70,placeholder:"Your funniest answer"});
+          const msg=PK.msgLine(),b=el("button","Submit answer");
+          b.onclick=()=>{const t=box.value.trim();if(!t){msg.flash("Write something first");return}b.disabled=true;PK.send({type:"answer",m:x.m,text:t})};
+          c.append(box,msg,b);
+        }
+        w.append(c);
+      });
+      w.append(PK.progress(g));return w;
+    }
+    if(g.phase==="vote"){
+      w.append(el("div",g.prompt,"pk-big"));
+      if(g.isAnswerer){w.append(PK.note("Your answer is being judged. Fingers crossed!"),PK.progress(g));return w}
+      w.append(PK.opts(g.options.map((t,i)=>({id:i,label:t})),{picked:g.mine,onPick:i=>PK.send({type:"vote",pick:i})}));
+      w.append(g.mine!==null?PK.note("Vote locked in."):el("div","Tap the funnier answer","small"),PK.progress(g));return w;
+    }
+    w.append(revealView(g.last));return w;
+  },
+};
+GameUI["comeback-kings"]=PK.ui(cfg);
+})();
+</script>

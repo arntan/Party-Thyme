@@ -8,8 +8,10 @@ main.wide{max-width:1000px}
 h1{font-size:2.6rem;font-weight:900;letter-spacing:-.03em;margin:0 0 20px;color:var(--y)}
 h2{font-size:clamp(1.3rem,3vw,1.7rem);font-weight:900;margin:.4em 0}
 .small{opacity:.75;font-size:.9rem}
-input,button,a.btn{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px;margin:0 0 12px;text-decoration:none;text-align:center}
-input{background:#fff7e8;color:#2a1a4a}
+input,select,button,a.btn{display:block;width:100%;font:inherit;font-weight:800;border:0;border-radius:14px;padding:16px;margin:0 0 12px;text-decoration:none;text-align:center}
+input,select{background:#fff7e8;color:#2a1a4a}
+input[type=checkbox]{display:inline-block;width:auto;padding:0;margin:0 8px 0 0;accent-color:var(--t)}
+label{display:flex;align-items:center;gap:6px;margin:10px 0;color:var(--ink)}
 button,a.btn{background:var(--p);color:#fff;cursor:pointer}
 .alt{background:var(--t)!important;color:#12302c!important}
 button:disabled{opacity:.4;cursor:default}
@@ -25,7 +27,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .set span{flex:1}
 .set button{width:56px;margin:0;padding:10px}
 .set b{min-width:3.5ch;text-align:center}
-textarea{display:block;width:100%;font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;margin:0 0 12px;background:#fff7e8;color:#2a1a4a;resize:none}
 .board{list-style:none;padding:0;margin:14px auto;max-width:520px;text-align:left}
 .board li{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:2px solid #ffffff22}
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:20px 0}
@@ -42,13 +43,12 @@ canvas{width:min(260px,70vw,50vh);height:auto;image-rendering:pixelated;border-r
 main.wide .secs{font-size:5rem}
 .bar{height:16px;border-radius:99px;background:#ffffff22;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;width:100%;background:var(--t);transition:width .25s linear}
-.tm.low .bar i{background:var(--y)}.tm.low .secs{color:var(--y)}
+.tm.low .bar i{background:var(--y)}.tm.low .secs{color:var(--ink)}
 .tm.crit .bar i{background:var(--p)}.tm.crit .secs{color:var(--p);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){.tm.crit .secs{animation:none}}
 .tv button,.tv .ctl,.tv .chips b,.tv .ctlbar{display:none!important}
 .chips span{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.over{outline:3px dashed var(--y);outline-offset:2px}
 .note{background:#ffffff14;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:.9rem}
 main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:1.4vh;text-align:left;font-size:clamp(11px,2.7vh,22px);padding:max(1.6vh,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(1.6vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
 .stage h2{font-size:1.7em;margin:0;line-height:1.15}
@@ -59,10 +59,8 @@ main.stage{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction
 .stage .bar{height:.7em;margin-top:.3em}
 .stage .body{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:2vw}
 .stage .body.one{grid-template-columns:1fr}
-.stage .stmts{display:grid;grid-auto-rows:1fr;gap:1.2vh;min-height:0;overflow:auto}
 .stage .card{margin:0;padding:.5em .9em;display:flex;flex-direction:column;justify-content:center}
 .stage .side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1vh;text-align:center}
-.stage .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.4em;gap:.4em}
 .stage .big{font-size:2.4em;font-weight:900;color:var(--y);line-height:1}
 .stage .note{font-size:.85em;margin:0}
 .stage .board{max-width:none;margin:0;width:100%}
@@ -84,9 +82,34 @@ button.hold.holding::after{width:100%;transition:width var(--ms) linear}
 .hrow .small{text-align:left}
 .hb{width:auto!important;margin:0!important;padding:8px 14px!important;font-size:.8rem!important;flex:none}
 .stage .bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* Navigation row: a back button that sits in the page flow beside the title instead of floating over it. */
+.navrow{display:flex;align-items:center;gap:12px;min-height:44px;margin:0 0 10px;text-align:left}
+.navrow .navtext{flex:1;min-width:0}
+.navrow h1{margin:0}
+.back{flex:none;display:inline-flex!important;align-items:center;justify-content:center;width:44px!important;height:44px;padding:0!important;margin:0!important;border-radius:50%;background:#ffffff22;color:inherit;border:1px solid #ffffff55;font-size:28px;line-height:1;text-decoration:none;cursor:pointer}
+.stage .platform-panel{margin:0;overflow:auto;font-size:.9em;align-self:start}
+.linkbox{display:flex;gap:8px;align-items:center;margin:10px auto;max-width:100%;text-align:left}
+.linkbox input{flex:1;min-width:0;margin:0;font-size:.85rem;padding:.55em .7em}
+.linkbox button{width:auto;margin:0;padding:.55em 1em;flex:none}
 </style>
 <script>
+// Games register their own screens here: GameUI[gameId]={hostScreen(),player(me,key),track(phase),stateKey(m),keepFocus(),isReady(v,p)}.
+const GameUI={};
 const $=s=>document.querySelector(s);
+// A read-only link with a Copy button. The link is always built from the address this page was opened on,
+// so it is right for production, a branch preview, or anything else.
+function linkBox(url){
+  const box=el("div","","linkbox"),inp=el("input");inp.value=url;inp.readOnly=true;inp.setAttribute("aria-label","Link to share");
+  inp.onfocus=()=>inp.select();
+  const b=el("button","Copy link","alt keep");
+  b.onclick=async()=>{
+    let ok=false;
+    try{await navigator.clipboard.writeText(url);ok=true}catch(e){inp.focus();inp.select();inp.setSelectionRange(0,url.length);try{ok=document.execCommand("copy")}catch(e2){}}
+    b.textContent=ok?"Copied!":"Press and hold to copy";setTimeout(()=>{b.textContent="Copy link"},2000);
+  };
+  box.append(inp,b);return box;
+}
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 // Opens a websocket to a room and reconnects after drops, unless the server says it is final.
@@ -137,6 +160,18 @@ function holdBtn(label,done,ms){
   b.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.repeat){e.preventDefault();start()}};
   b.onkeyup=stop;
   return b;
+}
+// Campaign progress label: completed games count while a game is running or has just finished.
+function campaignLabel(c){
+  if(c.status==="completed")return "Campaign complete: "+c.length+" games played";
+  const done=c.history.length;
+  if(c.gameComplete)return "Game "+done+" of "+c.length+" finished";
+  return c.inGame?"Game "+(done+1)+" of "+c.length:"Next up: game "+(done+1)+" of "+c.length;
+}
+// Header row with an in-flow back button; the text sits to its right.
+function navRow(href,text){
+  const row=el("div","","navrow"),a=el("a","\u2039","back");a.href=href;a.setAttribute("aria-label","Back");
+  row.append(a,el("div",text,"small navtext"));return row;
 }
 // Draws a QR code (needs the qrcode-generator library); returns false if it did not load.
 function drawQR(canvas,text){

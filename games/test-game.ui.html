@@ -1,0 +1,25 @@
+<script>
+// Contract Check UI: a scoreboard and one button. Uses only the platform UI kit (el, btn, holdBtn, board helpers).
+(function(){
+const rows=(g)=>{const b=el("div","","card");(g.scores||[]).slice().sort((a,c)=>c.score-a.score).forEach((p,i)=>b.append(el("div",(i+1)+". "+p.name+" \u2014 "+p.score+" points")));return b};
+GameUI["contract-check"]={
+  hostScreen(){
+    app.className="stage";
+    const g=v.g,top=el("div","","top"),body=el("div","","body one"),bar=el("div","","ctlbar");
+    top.append(el("div","","small"),el("h2",g.phase==="final"?"Test game results":"Contract test game"));
+    body.append(rows(g));
+    if(g.phase==="final"){if(!v.campaign)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"))}
+    else bar.append(holdBtn("Hold to end game",()=>api.send({type:"end"})));
+    if(v.campaign)body.append(campaignPanel());
+    const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
+  },
+  player(){
+    const g=view.g;
+    app.append(el("h2",g.phase==="lobby"?"Waiting for the host":g.phase==="final"?"Test game complete":"Contract test game"));
+    app.append(el("p","Your score: "+((g.scores||[]).find(p=>p.id===view.you)?.score||0)),rows(g));
+    if(g.phase==="playing"){const b=el("button","+1 point");b.onclick=()=>send({type:"score"});app.append(b)}
+    else if(g.phase==="final")app.append(el("p","The host can start another game from the host screen.","small"));
+  }
+};
+})();
+</script>

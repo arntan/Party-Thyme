@@ -1,0 +1,423 @@
+<style>
+/* Telephone Pictionary only. Its palette is scoped to the class the platform puts on <html> for this game. */
+html.game-telephone-pictionary{--bg:#0f2a3d;--ink:#f3f7fa;--y:#ffc857;--t:#35c2b4;--p:#ff6b6b;--b:#4aa3ff}
+.tp .top h2{font-size:1.35em}
+.tp-badge{display:inline-block;border-radius:999px;padding:.1em .7em;font-weight:900;font-size:.8em;letter-spacing:.06em;color:#0f2a3d;background:var(--y)}
+.tp-badge.draw{background:var(--t)}.tp-badge.guess{background:var(--b)}.tp-badge.reveal{background:var(--p);color:#fff}
+.tp-pause{background:var(--p);color:#fff;border-radius:12px;padding:.35em .8em;text-align:center;font-weight:900;margin:0}
+.tp-body{flex:1;min-height:0;display:flex;gap:2vw}
+.tp-col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:1vh}
+.tp-grow{flex:1}
+.tp-col.solo{max-width:640px;width:100%;margin:0 auto;justify-content:flex-start;gap:.7em;overflow:auto}
+.solo .tp-form{font-size:1.1em}
+.tp-panel{width:min(34vw,300px);flex:none;overflow:auto}
+.tp-draw{flex:1;min-height:0;min-width:0;position:relative;display:flex}
+.tp-draw canvas{width:100%;height:100%;object-fit:contain;image-rendering:auto;touch-action:none;border-radius:0}
+.tp-draw .tp-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.6}
+.tp-strip{display:flex;gap:6px;overflow-x:auto;padding:2px 0;flex:none;scrollbar-width:none}
+.tp-strip span{flex:none;background:#ffffff1c;border-radius:999px;padding:.1em .7em;font-size:.72em;white-space:nowrap}
+.tp-strip .now{background:var(--y);color:#0f2a3d;font-weight:900}.tp-strip .done{opacity:.55}
+.tp-strip .skipped{opacity:.4;text-decoration:line-through}.tp-strip .author{background:var(--t);color:#0f2a3d}
+.tp-form{display:flex;flex-wrap:wrap;gap:.35em .4em;align-items:flex-end;justify-content:center}
+.tp-form label{display:flex;flex-direction:column;margin:0;font-size:.7em;text-align:left;gap:2px;flex:1 1 7em;min-width:0}
+.tp-form label.lock{flex:0 0 5.6em}
+.tp-form .lh{white-space:nowrap;display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:1.7em}
+.tp-form input{margin:0;padding:.5em .4em;font-size:1rem;min-width:0;width:100%;text-align:center}
+.tp-form input[readonly]{background:#ffffff22;color:var(--y);border:2px dashed #ffffff55;font-weight:900}
+.tp-form .dice{width:auto;margin:0;padding:.05em .5em;font-size:.8rem;border-radius:8px;flex:none}
+.tp-preview{font-size:1.1em;margin:.1em 0 .3em}
+.tp-phrase.tp-preview span{color:var(--ink)}.tp-phrase.tp-preview span.lockw{color:var(--y)}.tp-phrase.tp-preview span.empty{opacity:.35}.tp-phrase.tp-preview span.lock{opacity:.7}
+.tp-msg{min-height:0;font-size:.85em;color:#ffb4b4;text-align:center}.tp-msg:empty{display:none}
+.tp-form button.go,.tp-tools button.go{margin:0}
+.tp-tools{display:flex;flex-direction:column;gap:.5em}
+.tp-tools .row{display:flex;gap:6px;flex-wrap:wrap}
+.tp-tools button{width:auto;margin:0;padding:.45em .8em;font-size:.85rem;flex:1}
+.tp-tools .sw{flex:none;width:34px;height:34px;padding:0;border-radius:50%;border:3px solid transparent}
+.tp-tools .sw.on,.tp-tools button.on{outline:3px solid var(--y);outline-offset:1px}
+.tp-phrase{text-align:center;font-weight:800;line-height:1.45}
+.tp-phrase span{border-radius:8px;padding:.05em .3em;color:var(--y)}
+.tp-phrase span.ok{background:#2ea36b;color:#fff}.tp-phrase span.miss{background:#ffffff14;color:var(--ink)}.tp-phrase span.lock{opacity:.6;font-style:italic;color:var(--ink)}
+.tp-phrase.big{font-size:1.5em}
+.tp-card{background:#ffffff14;border-radius:14px;padding:.6em .8em;text-align:center;min-width:0}
+.tp-card small{display:block;opacity:.7;margin-bottom:.2em}
+.tp-prog{display:grid;grid-template-columns:repeat(auto-fill,minmax(11em,1fr));gap:.5em;overflow:auto;align-content:start}
+.tp-prog .tp-card{padding:.4em .6em;text-align:left;font-size:.8em}
+.tp-prog .done{opacity:.5}
+.tp-rev{flex:1;min-height:0;display:flex;flex-direction:column;gap:.6em}
+.tp-film{flex:1;min-height:0;display:grid;gap:.6em;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.tp-card{min-height:0;display:flex;flex-direction:column;gap:.25em;background:#ffffff12;border-radius:14px;padding:.4em .5em;align-items:stretch;justify-content:center}
+.tp-card .tp-by{font-weight:800;opacity:.85;text-align:left;flex:none;font-size:clamp(.62rem,1.7vmin+.15rem,.95rem)}
+.tp-card .tp-draw{flex:1;min-height:0}
+.tp-card .tp-phrase{font-size:clamp(.72rem,2.3vmin+.2rem,1.35rem);flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:0 .3em}
+.tp-card.new{outline:3px solid var(--y);animation:tppop .5s}
+.tp-card.fin{outline:3px solid var(--t)}
+@keyframes tppop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+.tp-sum{flex:none;font-size:.8em;text-align:left;display:flex;flex-wrap:wrap;gap:.2em 1em;align-items:baseline}
+.tp-pts{color:var(--y);font-weight:900}
+.tp-ctl{display:flex;gap:.6em;flex-wrap:wrap;align-items:center}
+.tp-ctl .set{padding:2px 0;gap:6px;font-size:.8em}
+.tp-ctl .set button{width:auto;padding:.2em .7em;margin:0}
+.tp-ctl .set b{min-width:3ch}
+.tp-est{width:100%;border-collapse:collapse;font-size:.85em}
+.tp-est td,.tp-est th{padding:.25em .4em;text-align:left;border-bottom:1px solid #ffffff22}
+.tp-est .sel{color:var(--y);font-weight:900}
+main.stage.tp{height:100vh;height:100dvh;min-height:0}
+.tp .navrow{margin:0;min-height:36px}.tp .hb{padding:5px 12px!important}
+.tp-top{display:flex;gap:.6em;align-items:center;flex-wrap:wrap;margin-top:.2em}
+.tp-top button{width:auto;margin:0;padding:.25em .8em;font-size:.75rem}
+@media (max-aspect-ratio:1/1){.tp-body{flex-direction:column}.tp-panel{width:auto;overflow:visible}.tp-draw{min-height:0}.tp-film{grid-template-columns:repeat(var(--colsP),minmax(0,1fr))}.tp .tp-phrase.big{font-size:1.05em}.tp-panel .tp-tools .sw{width:30px;height:30px}}
+@media (max-height:480px){
+  .tp .top .small{display:none}.tp .top h2{margin:0}.tp .secs{font-size:1.7em!important}.tp .navrow .small{font-size:.7rem}
+  .tp-panel{width:min(38vw,300px)}.tp-panel .tp-phrase.big{font-size:.95em}
+  .tp-tools{gap:.3em}.tp-tools .sw{width:26px;height:26px;border-width:2px}.tp-tools .row{gap:4px;flex-wrap:nowrap}.tp-tools button{padding:.3em .4em;font-size:.75rem}
+  .tp-form{gap:.25em}.tp-form input{padding:.3em .5em;font-size:.9rem}.tp-form label{font-size:.68em}.tp-panel .go{padding:.5em;font-size:.9rem}
+  .tp-strip span{font-size:.65em}
+}
+</style>
+<script>
+(function(){
+const LABELS=["Adjective","Noun","Verb-ing","Connector (a, the...)","Noun"];
+const COLOURS=["#1b1b1b","#e63946","#f4a261","#ffd23f","#2a9d8f","#3a86ff","#9b5de5","#8d5a3b"],PAPER="#fffdf6";
+const ICON={write:"\u270F\uFE0F",draw:"\u{1F3A8}",guess:"\u{1F50D}"};
+const KIND={write:"WRITE",draw:"DRAW",guess:"GUESS",reveal:"REVEAL"};
+
+// ---- drawings: fetched on demand from the server, which decides who may see each one ----
+const cache={},waiting={};
+function paint(cv,data){
+  const c=cv.getContext("2d");c.fillStyle=PAPER;c.fillRect(0,0,800,600);c.strokeStyle="#cfc7b0";c.lineWidth=4;c.strokeRect(2,2,796,596);
+  if(!data)return;
+  let d;try{d=JSON.parse(data)}catch(e){return}
+  c.lineCap=c.lineJoin="round";
+  for(const s of d.s){
+    c.strokeStyle=s[0]===8?PAPER:COLOURS[s[0]];c.fillStyle=c.strokeStyle;c.lineWidth=s[1];
+    c.beginPath();c.moveTo(s[2],s[3]);
+    if(s.length<=4){c.arc(s[2],s[3],s[1]/2,0,7);c.fill();continue}
+    for(let i=4;i<s.length;i+=2)c.lineTo(s[i],s[i+1]);
+    c.stroke();
+  }
+}
+function drawingEl(ref){
+  const w=el("div","","tp-draw"),cv=document.createElement("canvas");cv.width=800;cv.height=600;w.append(cv);
+  paint(cv,null);
+  if(cache[ref])paint(cv,cache[ref]);
+  else{(waiting[ref]=waiting[ref]||[]).push(cv);if(waiting[ref].length===1)api.send({type:"blob",id:ref})}
+  return w;
+}
+window.addEventListener("pt-blob",e=>{const m=e.detail;cache[m.id]=m.data;(waiting[m.id]||[]).forEach(cv=>paint(cv,m.data));delete waiting[m.id]});
+
+// ---- shared small pieces ----
+function phraseEl(fields,match,big){
+  const p=el("div","","tp-phrase"+(big?" big":""));
+  (fields||[]).forEach((w,i)=>{if(i)p.append(" ");p.append(el("span",w,match?(match[i]===null?"lock":match[i]?"ok":"miss"):""))});
+  return p;
+}
+function stripEl(rows){
+  const s=el("div","","tp-strip");
+  rows.forEach(r=>s.append(el("span",(r.st==="author"?"\u2605 ":ICON[r.kind]+" ")+r.name,r.st)));
+  return s;
+}
+function titleBar(left,g,sub){
+  const top=el("div","","top"),l=el("div");
+  l.append(el("div",sub||"","small"),el("h2",left));top.append(l);
+  if(g.deadline)top.append(timerEl());
+  return top;
+}
+const kindBadge=k=>el("span",KIND[k]||k,"tp-badge "+k);
+
+// ---- drawing pad (player) ----
+const pads={};
+function makePad(){
+  const cv=document.createElement("canvas");cv.width=800;cv.height=600;
+  const st={strokes:[],redo:[],colour:1,size:8,tool:"pen",cur:null};
+  const wrap=el("div","","tp-draw");wrap.append(cv);
+  const render=()=>{paint(cv,JSON.stringify({s:st.strokes}).replace('"s":[]','"s":[]'))};
+  const map=e=>{
+    const r=cv.getBoundingClientRect(),s=Math.min(r.width/800,r.height/600),ox=(r.width-800*s)/2,oy=(r.height-600*s)/2;
+    return [Math.max(0,Math.min(800,Math.round((e.clientX-r.left-ox)/s))),Math.max(0,Math.min(600,Math.round((e.clientY-r.top-oy)/s)))];
+  };
+  const seg=(a,b)=>{const c=cv.getContext("2d");c.lineCap=c.lineJoin="round";c.strokeStyle=st.cur[0]===8?PAPER:COLOURS[st.cur[0]];c.lineWidth=st.cur[1];c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()};
+  cv.onpointerdown=e=>{
+    e.preventDefault();cv.setPointerCapture(e.pointerId);
+    const p=map(e);st.cur=[st.tool==="eraser"?8:st.colour,st.tool==="eraser"?st.size*2:st.size,p[0],p[1]];st.last=p;
+    const c=cv.getContext("2d");c.fillStyle=st.cur[0]===8?PAPER:COLOURS[st.cur[0]];c.beginPath();c.arc(p[0],p[1],st.cur[1]/2,0,7);c.fill();
+  };
+  cv.onpointermove=e=>{
+    if(!st.cur)return;e.preventDefault();
+    for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){
+      const p=map(ev);if(Math.hypot(p[0]-st.last[0],p[1]-st.last[1])<3)continue;
+      seg(st.last,p);st.cur.push(p[0],p[1]);st.last=p;
+    }
+  };
+  const end=e=>{
+    if(!st.cur)return;
+    if(st.cur.length===4)st.cur.push(st.cur[2],st.cur[3]);
+    if(st.cur.length>4&&(st.last[0]!==st.cur[st.cur.length-2]||st.last[1]!==st.cur[st.cur.length-1]))st.cur.push(st.last[0],st.last[1]);
+    st.strokes.push(st.cur);st.cur=null;st.redo=[];refresh();
+  };
+  cv.onpointerup=cv.onpointercancel=end;
+  cv.oncontextmenu=e=>e.preventDefault();
+  const undo=el("button","Undo"),redo=el("button","Redo"),clr=el("button","Clear","alt");
+  undo.onclick=()=>{if(st.strokes.length){st.redo.push(st.strokes.pop());render();refresh()}};
+  redo.onclick=()=>{if(st.redo.length){st.strokes.push(st.redo.pop());render();refresh()}};
+  clr.onclick=()=>{if(st.strokes.length){st.redo=[];st.strokes=[];render();refresh()}};
+  function refresh(){undo.disabled=!st.strokes.length;redo.disabled=!st.redo.length;clr.disabled=!st.strokes.length}
+  const sw=el("div","","row"),swatches=[];
+  COLOURS.forEach((c,i)=>{const b=el("button","","sw");b.style.background=c;b.setAttribute("aria-label","Colour "+(i+1));b.onclick=()=>{st.colour=i;st.tool="pen";sync()};swatches.push(b);sw.append(b)});
+  const eraser=el("button","Eraser","alt"),sizes=[["S",4],["M",8],["L",18]].map(([l,n])=>{const b=el("button",l,"alt");b.onclick=()=>{st.size=n;sync()};b.dataset.n=n;return b});
+  eraser.onclick=()=>{st.tool=st.tool==="eraser"?"pen":"eraser";sync()};
+  function sync(){swatches.forEach((b,i)=>b.classList.toggle("on",st.tool==="pen"&&st.colour===i));eraser.classList.toggle("on",st.tool==="eraser");sizes.forEach(b=>b.classList.toggle("on",Number(b.dataset.n)===st.size))}
+  const tools=el("div","","tp-tools");
+  const r1=el("div","","row");r1.append(eraser,...sizes);
+  const r2=el("div","","row");r2.append(undo,redo,clr);
+  tools.append(sw,r1,r2);
+  paint(cv,null);refresh();sync();
+  return {wrap,tools,data:()=>JSON.stringify({w:800,h:600,s:st.strokes}),count:()=>st.strokes.length};
+}
+
+// ---- writing form (player) ----
+const forms={};
+// locks: {idx,words,left} the two words dealt for the original phrase; lock: the connector carried forward on later steps.
+// locks: {idx,words,left,fill} dealt for the original phrase (fill = starter words for the free boxes);
+// lock: the connector carried forward on later steps. `preview` shows the whole sentence as it is being written.
+function makeForm(locks,lock){
+  const inputs=[];
+  const box=el("div","","tp-form"),preview=el("div","","tp-phrase tp-preview");
+  const upd=()=>{preview.replaceChildren();inputs.forEach((x,i)=>{if(i)preview.append(" ");const v=x.value.trim();preview.append(el("span",v||"___",x.readOnly?(i===3?"lock":"lockw"):v?"":"empty"))})};
+  LABELS.forEach((l,i)=>{
+    const conn=lock&&i===3,dealt=locks&&locks.idx.includes(i),lab=el("label","",conn?"lock":""),head=el("div","","lh"),inp=el("input");
+    head.append(el("span",conn?"\u{1F512} Free word":dealt?"\u{1F512} "+l.split(" (")[0]:l.split(" (")[0]));
+    inp.maxLength=15;inp.autocomplete="off";inp.autocapitalize="off";inp.spellcheck=false;inp.setAttribute("aria-label",l);
+    if(conn){inp.value=lock;inp.readOnly=true;inp.tabIndex=-1}
+    else if(dealt){inp.value=locks.words[locks.idx.indexOf(i)];inp.readOnly=true;inp.tabIndex=-1}
+    else{inp.placeholder=i===3?"a, the, her...":"your word";if(locks&&locks.fill)inp.value=locks.fill[i];inp.oninput=upd}
+    lab.append(head,inp);box.append(lab);inputs.push(inp);
+  });
+  upd();
+  return {box,preview,inputs,values:()=>inputs.map(x=>x.value.trim()),setLocks(L){if(!L)return;L.idx.forEach((i,k)=>{if(inputs[i].value!==L.words[k])inputs[i].value=L.words[k]});upd()}};
+}
+
+// ---- reveal (host, TV, players and spectators all see the same thing) ----
+function cardEl(icon,label,body,cls){
+  const c=el("div","","tp-card "+(cls||""));
+  c.append(el("div",icon+" "+label,"small tp-by"),body);return c;
+}
+// The whole chain as a film strip, in order: phrase, picture, phrase, picture ... then the guesses.
+function revealEl(rv){
+  const wrap=el("div","","tp-rev");
+  const film=el("div","","tp-film");
+  const last=rv.items.length-1;
+  const lastDrawIdx=rv.summary?(()=>{for(let i=rv.items.length-1;i>=0;i--)if(rv.items[i].kind==="draw")return i;return -1})():-1;
+  rv.items.forEach((it,i)=>{
+    const pts=it.points?"  +"+it.points:"";
+    const body=it.kind==="draw"?drawingEl(it.ref):phraseEl(it.fields,i===0?null:it.match);
+    const label=(i+1)+". "+(i===0?it.by+" wrote the original":it.by+(it.kind==="draw"?" drew":" wrote"))+pts;
+    film.append(cardEl(it.kind==="draw"?"\u{1F3A8}":"\u270F\uFE0F",label,body,(!rv.summary&&i===last?"new":"")+(i===lastDrawIdx?" fin":"")));
+  });
+  let count=rv.n;
+  if(rv.summary){
+    (rv.guesses||[]).forEach(g=>film.append(cardEl("\u{1F50D}",g.by+" guessed  +"+g.points,phraseEl(g.fields,g.match))));
+    count=rv.items.length+(rv.guesses||[]).length;
+  }
+  const cols=count<=3?count:count<=6?3:4;
+  film.style.setProperty("--cols",Math.max(1,cols));film.style.setProperty("--colsP",count<=1?1:count<=6?2:3);
+  wrap.append(film);
+  if(rv.summary){
+    const sum=el("div","","tp-sum");
+    sum.append(el("b","Points:"));
+    (rv.totals||[]).forEach(t=>sum.append(el("span",t.name+" +"+t.points+(t.extra?" ("+t.extra+" from spectators)":""),"tp-pts")));
+    if(rv.spectators&&rv.spectators.length)rv.spectators.forEach(g=>sum.append(el("span","\u{1F441} "+g.by+" guessed: "+g.fields.join(" ")+" (+"+g.points+" spectator pts)","small")));
+    wrap.append(sum);
+  }
+  return wrap;
+}
+function revealScreen(g,controls){
+  const rv=g.rev;
+  app.append(titleBar("Chain "+(rv.i+1)+" of "+rv.of,g,rv.summary?"Final result":"Watch how the phrase changed"));
+  const body=el("div","","tp-body");body.append(revealEl(rv));app.append(body);
+  return rv;
+}
+
+// ---- lobby pieces (host screen) ----
+function counts(v){return v.g.counts||{players:0,spectators:0,min:4}}
+const hostLobby={
+  lobbyPlayers(v){
+    const box=el("div"),mk=(title,list)=>{
+      box.append(el("h2",title+" ("+list.length+")"));
+      const chips=el("div","","chips");
+      list.forEach(p=>{const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(p.isHost?" \u2605":""),p.online?"":"off");const x=el("b","x");x.setAttribute("aria-label","Remove "+p.name);x.onclick=()=>api.send({type:"kick",id:p.id});s.append(x);chips.append(s)});
+      box.append(chips);
+    };
+    mk("Players",v.players.filter(p=>!p.spectator));
+    mk("Spectators",v.players.filter(p=>p.spectator));
+    return box;
+  },
+  lobbyExtra(v){
+    const box=el("div","","card ctl"),c=counts(v),hostPlays=v.players.some(p=>p.isHost);
+    box.append(el("div","Host mode: "+(hostPlays?"Host + Player (the host is playing on their own phone)":"Host only (this screen just runs the game)"),"small"));
+    const t=document.createElement("table");t.className="tp-est";
+    t.innerHTML="<tr><th>Pacing</th><th>Chain steps</th><th>Estimated time</th></tr>";
+    [1,2,3].forEach(k=>{
+      const e=v.g.est&&v.g.est[k],tr=document.createElement("tr");if(Number(v.settings.pace)===k)tr.className="sel";
+      const name=["","Fast","Normal","Relaxed"][k];
+      tr.innerHTML="<td>"+name+"</td><td>"+(e?e.chain+1+" + "+2+" guesses":"-")+"</td><td>"+(e?"about "+e.totalMin+" min ("+e.playMin+" play + "+e.revealMin+" reveal)":"needs "+c.min+" players")+"</td>";
+      t.append(tr);
+    });
+    box.append(t,el("div","Spectators can join any time. People who join during a game watch, and can play in the rematch.","small"));
+    return box;
+  },
+  canStart(v){const c=counts(v);return c.players>=c.min?{ok:true,label:"Start game ("+c.players+" players)"}:{ok:false,label:"Need "+c.min+" players ("+c.players+" so far)"}},
+};
+
+// ---- host / TV game screen ----
+function pendingNames(g){const p=g.pending||[];return p.length?p.slice(0,14).map(x=>x.name).join(", ")+(p.length>14?" +"+(p.length-14)+" more":""):""}
+function hostScreen(){
+  app.className="stage tp";
+  const g=v.g;
+  if(g.phase==="reveal"){
+    revealScreen(g);
+    const bar=el("div","","ctlbar tp-ctl");
+    bar.append(g.paused?btn("Resume","revCtl"):btn("Pause","revCtl"),btn("Skip chain","revCtl","alt"),holdBtn("Hold to end",()=>api.send({type:"end"})));
+    bar.children[0].onclick=()=>api.send({type:"revCtl",action:g.paused?"resume":"pause"});
+    bar.children[1].onclick=()=>api.send({type:"revCtl",action:"skip"});
+    if(g.paused)bar.prepend(el("div","Paused","tp-pause"));
+    const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(bottom);return;
+  }
+  if(g.phase==="final"){finalScreen(g,true);return}
+  const sub="Round "+(g.ri+1)+" of "+g.rounds+"  |  Room "+code;
+  const top=titleBar("",g,sub);top.firstChild.lastChild.replaceWith(kindBadge(g.kind));
+  app.append(top);
+  const body=el("div","","tp-body"),left=el("div","","tp-col tp-grow"),right=el("div","","tp-col tp-panel ctl");
+  if(g.paused)left.append(el("div","Game paused","tp-pause"));
+  const grid=el("div","","tp-prog");
+  (g.chains||[]).forEach(c=>grid.append(el("div",ICON[c.kind]+" Chain "+c.n+" \u2022 "+c.who+(c.st==="pending"?"":"  \u2713"),"tp-card "+(c.st==="pending"?"":"done"))));
+  left.append(el("div","Done: "+(g.progress?g.progress.done+" / "+g.progress.total:""),"small"),grid);
+  const wait=pendingNames(g);if(wait)left.append(el("div","Waiting for: "+wait,"small"));
+  // host controls
+  if(g.requests&&g.requests.length){
+    const rq=el("div","","card");rq.append(el("b","Asking for more time"));
+    g.requests.forEach(r=>{const row=el("div","","tp-ctl");row.append(el("span",r.name));const ok=el("button","+15s","alt mini"),no=el("button","No","mini");ok.onclick=()=>api.send({type:"grant",id:r.id,secs:15});no.onclick=()=>api.send({type:"deny",id:r.id});row.append(ok,no);rq.append(row)});
+    right.append(rq);
+  }
+  const pace=el("div","","tp-ctl");[1,2,3].forEach(k=>{const b=el("button",["","Fast","Normal","Relaxed"][k],k===g.pace?"mini":"alt mini");b.onclick=()=>api.send({type:"pace",value:k});pace.append(b)});
+  right.append(el("div","Pacing (affects later turns)","small"),pace);
+  right.append(el("div","Timers (seconds)","small"));
+  ["write","draw","guess"].forEach(k=>{
+    const row=el("div","","set"),dn=el("button","-5","alt"),up=el("button","+5","alt");
+    dn.onclick=()=>api.send({type:"adjust",kind:k,delta:-5});up.onclick=()=>api.send({type:"adjust",kind:k,delta:5});
+    row.append(el("span",k[0].toUpperCase()+k.slice(1)),dn,el("b",String(g.time[k])),up);right.append(row);
+  });
+  const act=el("div","","tp-ctl");
+  const pz=el("button",g.paused?"Resume game":"Pause game",g.paused?"":"alt");pz.onclick=()=>api.send({type:g.paused?"resume":"pause"});
+  act.append(pz,holdBtn("Hold to end game",()=>api.send({type:"end"})));right.append(act);
+  body.append(left,right);app.append(body);
+  const bottom=el("div","","bottom");bottom.append(el("span","Spectators can join any time and guess the final drawings.","small"),mb);app.append(bottom);
+}
+
+function finalScreen(g,isHost){
+  app.className="stage tp";
+  app.append(titleBar("Final results",{deadline:0},"Room "+code));
+  const body=el("div","","tp-body"),left=el("div","","tp-col tp-grow");
+  if(g.early)left.append(el("div","Ended early. Only finished chains were scored.","note"));
+  else if(g.dropped)left.append(el("div",g.dropped+" chain"+(g.dropped>1?"s":"")+" could not be finished and were not scored.","note"));
+  // shared podium places: players on equal scores share a place
+  const rows=(g.scores||[]).map(p=>({name:p.name,score:p.score}));
+  left.append(podiumTies(rows),board(rows));
+  if(g.watchers&&g.watchers.length){const w=el("div","","card");w.append(el("b","Spectator points (not ranked)"));g.watchers.slice(0,6).forEach(x=>w.append(el("div",x.name+" \u2022 "+x.pts,"small")));left.append(w)}
+  body.append(left);
+  if(isHost&&typeof v!=="undefined"&&v.campaign)body.append(campaignPanel());
+  app.append(body);
+  if(isHost){
+    const bar=el("div","","ctlbar tp-ctl");
+    if(!v.campaign)bar.append(btn("Rematch (same room)","again"),btn("Back to lobby","lobby","alt"));
+    const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(bottom);
+  }
+}
+function podiumTies(rows){
+  const places=[];let last=null,place=0;
+  rows.forEach((r,i)=>{if(r.score!==last){place=i+1;last=r.score}places.push(place)});
+  const top=rows.map((r,i)=>({...r,place:places[i]})).filter(r=>r.place<=3);
+  const byPlace={1:[],2:[],3:[]};top.forEach(r=>byPlace[r.place].push(r));
+  const row=el("div","","podium");
+  [[2,"\u{1F948}","h1"],[1,"\u{1F3C6}","h0"],[3,"\u{1F949}","h2"]].forEach(([p,m,h])=>{
+    const list=byPlace[p];if(!list.length)return;
+    const c=el("div","","pod "+h);c.append(el("div",m,"medal"),el("b",list.map(x=>x.name).join(" & ")),el("div",list[0].score+" pts"),el("div","","block"));row.append(c);
+  });
+  return row;
+}
+
+// ---- player screens ----
+function lobbyPlayer(me){
+  const g=view.g,c=counts(view);
+  app.append(el("h2","Telephone Pictionary"));
+  app.append(el("p",view.game.blurb,"small"));
+  app.append(el("div",c.players+" player"+(c.players===1?"":"s")+(c.spectators?" and "+c.spectators+" watching":"")+". You need "+c.min+" to start.","card"));
+  const watching=!!(me&&me.spectator);
+  app.append(el("h2",watching?"You are watching":"You are playing"));
+  const b=el("button",watching?"I want to play":"I just want to watch","alt");
+  b.onclick=()=>send({type:"role",spectator:!watching});
+  app.append(b,el("p","The host starts the game. You can change this until then.","small"));
+}
+function playerScreen(me,key){
+  app.className="stage tp";
+  const g=view.g;
+  if(g.phase==="lobby"){lobbyPlayer(me);return}
+  if(g.phase==="final"){finalScreen(g,false);return}
+  if(g.phase==="reveal"){
+    if(g.paused)app.append(el("div","Paused by the host","tp-pause"));
+    revealScreen(g);return;
+  }
+  const my=g.my,watching=!!(me&&me.spectator)||!g.my&&!g.waiting&&!!g.chains;
+  const kind=my?my.kind:g.kind;
+  const top=titleBar("",g,"Round "+(g.ri+1)+" of "+g.rounds+(my&&my.spec?"  |  spectator guess":""));
+  const tl=el("div","","tp-top");tl.append(kindBadge(my?my.kind:g.kind));
+  if(my&&!my.spec){const more=el("button",my.requested?"Time requested":"Need more time?","alt");more.disabled=!!my.requested;more.onclick=()=>send({type:"moreTime"});tl.append(more)}
+  top.firstChild.lastChild.replaceWith(tl);
+  app.append(top);
+  if(g.paused)app.append(el("div","Paused by the host. Your time is frozen.","tp-pause"));
+  if(!my){
+    const body=el("div","","tp-body");const col=el("div","","tp-col tp-grow");
+    if(watching){
+      col.append(el("h2","You are watching"),el("div","Watching the chains. You can guess the final drawings in the last rounds.","small"));
+      const grid=el("div","","tp-prog");(g.chains||[]).forEach(c=>grid.append(el("div",ICON[c.kind]+" Chain "+c.n+" \u2022 "+c.who+(c.st==="pending"?"":"  \u2713"),"tp-card "+(c.st==="pending"?"":"done"))));col.append(grid);
+    }else{
+      col.append(el("h2","Waiting for the others"),el("p",g.progress?g.progress.done+" of "+g.progress.total+" turns finished this round":"","small"));
+      col.append(el("div",g.ri===0?"Your phrase is in. Nobody can see it until the reveal.":"Your turn is done. Your own chain stays hidden until the reveal.","note"));
+    }
+    body.append(col);app.append(body);return;
+  }
+  const body=el("div","","tp-body");
+  if(my.strip)app.append(stripEl(my.strip));
+  const panel=el("div","","tp-col tp-panel");
+  const mainCol=el("div","","tp-col tp-grow");
+  const send0=(m)=>send(m);
+  if(my.kind==="draw"){
+    let pad=pads[my.id];if(!pad){for(const k in pads)delete pads[k];pad=pads[my.id]=makePad()}
+    mainCol.append(pad.wrap);
+    panel.append(el("div","Draw this phrase","small"),phraseEl(my.src.fields,null,true),pad.tools);
+    const msg=el("div","","tp-msg"),flash=t=>{msg.textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>{msg.textContent=""},3000)};panel.append(msg);
+    const go=el("button","Submit drawing","go");go.onclick=()=>{if(!pad.count()){flash("Draw something first");return}send({type:"submit",data:pad.data()});go.disabled=true};panel.append(go);
+  }else{
+    let f=forms[my.id];if(!f){for(const k in forms)delete forms[k];f=forms[my.id]=makeForm(my.locks,my.lock)}
+    f.setLocks(my.locks);
+    const solo=!(my.src&&my.src.type==="draw"),tgt=solo?mainCol:panel;
+    if(!solo){mainCol.append(drawingEl(my.src.ref));panel.append(el("div",my.kind==="guess"?"What was the original phrase?":"What is this a drawing of?","small"))}
+    else{mainCol.classList.add("solo");tgt.append(el("div","Two words are dealt to you (locked). Write the other words yourself. The connector (a, the, her...) is free and never scores.","small"));
+      if(my.locks){const rd=el("button","\u{1F3B2} Re-draw the locked words ("+my.locks.left+" left)","alt");rd.style.cssText="width:auto;margin:0;align-self:center;padding:.4em 1em;font-size:.85rem";rd.disabled=!my.locks.left;rd.onclick=()=>send({type:"reroll"});tgt.append(rd)}}
+    tgt.append(f.preview,f.box);
+    const go=el("button",my.kind==="guess"?"Submit guess":"Submit","go");
+    const msg=el("div","","tp-msg");tgt.append(msg);
+    go.onclick=()=>{const vals=f.values();if(vals.some(x=>!x)){msg.textContent="Fill in all five boxes";clearTimeout(msg.t);msg.t=setTimeout(()=>{msg.textContent=""},3000);return}send({type:"submit",fields:vals});go.disabled=true};
+    tgt.append(go);
+  }
+  if(mainCol.classList.contains("solo"))body.append(mainCol);else body.append(mainCol,panel);
+  app.append(body);
+}
+
+GameUI["telephone-pictionary"]={
+  track:p=>"lobby",
+  stateKey:m=>m.g.phase+m.g.ri+(m.g.my?m.g.my.id:"")+(m.g.rev?m.g.rev.i+":"+m.g.rev.step:"")+(m.g.paused?"p":""),
+  keepFocus:()=>{const a=document.activeElement;return !!(a&&a.tagName==="INPUT"&&a.closest&&a.closest(".tp-form"))},
+  hostScreen,player:playerScreen,...hostLobby,
+};
+})();
+</script>

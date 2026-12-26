@@ -1,0 +1,154 @@
+<style>
+/* Shared look-and-feel helpers for the simple party games. Colours come from each game's own palette (html.game-<id>). */
+.pk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;text-align:left}
+.pk-top h2{margin:0}
+.pk-top .tm{min-width:86px;margin:0;text-align:center}
+.pk .pk-big{font-size:1.5em;font-weight:900;color:var(--y);line-height:1.15;overflow-wrap:anywhere}
+main.stage.pk .pk-big{font-size:2.6em}
+.pk-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:1.4vh;align-items:center;justify-content:center;text-align:center;overflow:auto;width:100%}
+.pk-col{display:flex;flex-direction:column;gap:12px;width:100%;align-items:stretch}
+.pk-opts{display:grid;gap:10px;width:100%}
+.pk-opts button{margin:0;font-size:1.05em;padding:14px;background:var(--b);color:var(--ink);overflow-wrap:anywhere}
+.pk-opts button.sel{background:var(--p);outline:3px solid var(--y)}
+.pk-opts button.win{background:var(--y);color:#1b1b1b}
+.pk-opts button:disabled{opacity:.55}
+main.stage.pk .pk-opts{grid-template-columns:repeat(auto-fit,minmax(15em,1fr))}
+main.stage.pk .pk-opts button{padding:.5em .8em}
+.pk textarea,.pk input.pk-in{display:block;width:100%;font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;margin:0;background:#fff7e8;color:#241a33;resize:none}
+.pk-msg{color:#ffb4b4;min-height:1.3em;text-align:center}
+.pk-card{background:#ffffff1c;border-radius:16px;padding:14px;text-align:center;overflow-wrap:anywhere}
+.pk-card.win{outline:3px solid var(--y)}
+.pk-row{display:flex;gap:12px;width:100%;justify-content:center;flex-wrap:wrap}
+.pk-row>.pk-card{flex:1 1 14em}
+.pk-tag{display:inline-block;border-radius:999px;padding:.1em .8em;font-weight:900;font-size:.8em;background:var(--y);color:#1b1b1b}
+.pk-pts{color:var(--y);font-weight:900}
+.pk-wait{opacity:.8}
+.pk-body .podium,.pk .podium{justify-content:center;align-self:center}
+.pk-bar{display:flex;gap:1.2vw;align-items:center;flex-wrap:wrap}
+</style>
+<script>
+window.PK=(function(){
+const send=o=>api.send(o);
+// Inputs must survive the screen being redrawn when other players act, so they are created once per step and reused.
+let scope="",kept={};
+function keep(sc,name,make){if(scope!==sc){scope=sc;kept={}}return kept[name]||(kept[name]=make())}
+function box(sc,name,o){
+  return keep(sc,name,()=>{
+    const e=o.lines>1?document.createElement("textarea"):document.createElement("input");
+    if(o.lines>1)e.rows=o.lines;else e.className="pk-in";
+    e.maxLength=o.max||60;e.placeholder=o.placeholder||"";e.autocomplete="off";e.autocapitalize=o.caps||"sentences";e.spellcheck=false;
+    e.setAttribute("aria-label",o.label||o.placeholder||"Your answer");
+    if(o.value)e.value=o.value;
+    return e;
+  });
+}
+function big(t){return el("div",t,"pk-big")}
+function note(t){return el("div",t,"note")}
+function msgLine(){const m=el("div","","pk-msg");m.flash=t=>{m.textContent=t;clearTimeout(m.t);m.t=setTimeout(()=>{m.textContent=""},3500)};return m}
+// A list of tappable choices. items: [{id,label,cls}]. picked: the chosen id (locks the list).
+function opts(items,o){
+  o=o||{};const w=el("div","","pk-opts");
+  items.forEach(it=>{
+    const b=el("button",it.label,(o.picked===it.id?"sel ":"")+(it.cls||""));
+    b.disabled=!!o.disabled||!!it.disabled||(o.picked!=null&&o.picked!==it.id&&o.lock!==false&&o.picked!=="");
+    b.onclick=()=>o.onPick&&o.onPick(it.id);
+    w.append(b);
+  });
+  return w;
+}
+function progress(g){
+  if(!g.progress)return el("div");
+  const d=el("div","","pk-wait small");
+  d.textContent=g.progress.done+" of "+g.progress.total+" done"+(g.waiting&&g.waiting.length?"  |  waiting for "+g.waiting.join(", "):"");
+  return d;
+}
+function podiumTies(rows){
+  const places=[];let last=null,place=0;
+  rows.forEach((r,i)=>{if(r.score!==last){place=i+1;last=r.score}places.push(place)});
+  const byPlace={1:[],2:[],3:[]};rows.forEach((r,i)=>{if(places[i]<=3)byPlace[places[i]].push(r)});
+  const row=el("div","","podium");
+  [[2,"\u{1F948}","h1"],[1,"\u{1F3C6}","h0"],[3,"\u{1F949}","h2"]].forEach(([p,m,h])=>{
+    const list=byPlace[p];if(!list.length)return;
+    const c=el("div","","pod "+h);c.append(el("div",m,"medal"),el("b",list.map(x=>x.name).join(" & ")),el("div",list[0].score+" pts"),el("div","","block"));row.append(c);
+  });
+  return row;
+}
+function top(cfg,g,title,sub){
+  const t=el("div","","pk-top"),l=el("div");
+  l.append(el("div",sub||"","small"),el("h2",title||""));t.append(l);
+  if(cfg.timer!==false&&g.deadline)t.append(timerEl());
+  return t;
+}
+function final(cfg,g,isHost){
+  app.className="stage pk";
+  app.append(top(cfg,{deadline:0},"Final results","Room "+code+"  |  "+cfg.name));
+  const body=el("div","","pk-body");
+  const rows=(g.scores||[]).map(p=>({name:p.name,score:p.score}));
+  body.append(podiumTies(rows),board(rows));
+  if(isHost&&typeof v!=="undefined"&&v.campaign)body.append(campaignPanel());
+  app.append(body);
+  if(isHost){
+    const bar=el("div","","ctlbar pk-bar");
+    if(!v.campaign){
+      const again=el("button","Rematch (same room)"),lobby=el("button","Back to lobby","alt");
+      again.onclick=()=>send({type:"again"});lobby.onclick=()=>send({type:"lobby"});bar.append(again,lobby);
+    }
+    const bottom=el("div","","bottom");bottom.append(bar);if(typeof mb!=="undefined")bottom.append(mb);app.append(bottom);
+  }else app.append(el("div","Waiting for the host to start the next game.","small"));
+}
+function lobbyRules(cfg){
+  const c=el("div","","card");c.append(el("b","How to play"));
+  (cfg.rules||[]).forEach(r=>c.append(el("div","\u2022 "+r,"small")));
+  return c;
+}
+// Builds the GameUI entry for a game. cfg: {id,name,rules[],timer,title(g),sub(g),hostBody(g),playerBody(g,me),hostExtra(g),stateKey(m)}
+function ui(cfg){
+  const counts=g=>g.counts||{players:0,min:2};
+  return {
+    track:p=>p==="lobby"?"lobby":p==="final"?"final":p==="reveal"?"reveal":"play",
+    stateKey:m=>m.g.phase+":"+m.g.ri+":"+(cfg.stateKey?cfg.stateKey(m):""),
+    keepFocus:()=>{const a=document.activeElement;return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")&&a.closest&&a.closest(".pk"))},
+    lobbyPlayers(v){
+      const b=el("div");b.append(el("h2","Players ("+v.players.length+")"));
+      const chips=el("div","","chips");
+      v.players.forEach(p=>{const s=el("span",p.name+(p.bot?" \u{1F916}":"")+(p.isHost?" \u2605":""),p.online?"":"off");const x=el("b","\u00d7","x");x.setAttribute("aria-label","Remove "+p.name);x.onclick=()=>api.send({type:"kick",id:p.id});s.append(x);chips.append(s)});
+      b.append(chips);return b;
+    },
+    lobbyExtra(v){
+      const b=el("div"),hostPlays=v.players.some(p=>p.isHost);
+      b.append(lobbyRules(cfg),el("div","Host mode: "+(hostPlays?"Host + Player (the host is playing on their own phone)":"Host only (this screen just runs the game)"),"small"));
+      return b;
+    },
+    canStart(v){const c=counts(v.g);return c.players>=c.min?{ok:true,label:"Start game ("+c.players+" players)"}:{ok:false,label:"Need "+c.min+" players ("+c.players+" so far)"}},
+    hostScreen(){
+      const g=v.g;
+      if(g.phase==="final"){final(cfg,g,true);return}
+      app.className="stage pk";
+      app.append(top(cfg,g,cfg.title?cfg.title(g):cfg.name,(cfg.sub?cfg.sub(g):"")+"  |  Room "+code));
+      const body=el("div","","pk-body");body.append(cfg.hostBody(g));app.append(body);
+      const bottom=el("div","","bottom"),bar=el("div","","ctlbar pk-bar");
+      const skip=el("button","Skip ahead","alt");skip.onclick=()=>send({type:"skip"});
+      if(!cfg.canSkip||cfg.canSkip(g))bar.append(skip);
+      bar.append(holdBtn("Hold to end game",()=>send({type:"end"})));
+      if(cfg.hostExtra){const x=cfg.hostExtra(g);if(x)bar.append(x)}
+      bottom.append(bar);if(typeof mb!=="undefined")bottom.append(mb);app.append(bottom);
+    },
+    player(me,key){
+      const g=view.g;
+      if(g.phase==="lobby"){
+        app.className="pk";
+        app.append(el("h2",cfg.name),el("p",view.game.blurb,"small"));
+        const c=counts(g);
+        app.append(el("div",c.players+" player"+(c.players===1?"":"s")+" in. You need "+c.min+" to start.","card"),lobbyRules(cfg),el("p","The host starts the game when everyone is in.","small"));
+        return;
+      }
+      if(g.phase==="final"){final(cfg,g,false);return}
+      app.className="pk";
+      app.append(top(cfg,g,cfg.title?cfg.title(g):cfg.name,cfg.sub?cfg.sub(g):""));
+      const body=el("div","","pk-col");body.append(cfg.playerBody(g,me));app.append(body);
+    },
+  };
+}
+return {ui,keep,box,big,note,msgLine,opts,progress,send,top};
+})();
+</script>

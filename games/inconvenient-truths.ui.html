@@ -1,0 +1,144 @@
+<style>
+/* Inconvenient Truths only. Everything here is scoped to this game's own classes. */
+textarea{display:block;width:100%;font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;margin:0 0 12px;background:#fffaf1;color:#24362A;resize:none}
+.over{outline:3px dashed var(--y);outline-offset:2px}
+.guess{display:flex;flex-direction:column;gap:8px}
+.guess .stmt{font-weight:800;overflow-wrap:anywhere}
+.guess .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.guess .row .small{flex:1;min-width:0}
+.guess .row .mini{margin:0!important;flex:none}
+.stage .stmts{display:grid;grid-auto-rows:1fr;gap:1.2vh;min-height:0;overflow:auto}
+.stage .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:1.4em;gap:.4em}
+</style>
+<script>
+(function(){
+let sel=null,tm=null,mode="secret";
+const ta=el("textarea");ta.rows=4;ta.setAttribute("aria-label","Your text");
+ta.oninput=()=>{if(mode!=="secret")return;clearTimeout(tm);tm=setTimeout(flush,400)};
+ta.onblur=flush;
+function flush(){clearTimeout(tm);if(mode==="secret"&&view)send({type:"secret",text:ta.value})}
+const nameOf=id=>(view.players.find(p=>p.id===id)||{}).name||"?";
+function stmt(x,rev){
+  const c=el("div","","card");
+  c.append(el("b",(rev&&x.truth?"\u2705 REAL: ":"")+x.text));
+  if(rev)c.append(el("div",x.truth?"Picked by: "+(x.voters.join(", ")||"nobody"):"Written by "+x.by+(x.voters.length?" - fooled: "+x.voters.join(", "):""),"small"));
+  return c;
+}
+
+// Game screens: laid out to fit one 16:9 screen with no scrolling.
+function hostScreen(){
+  app.className="stage";
+  const g=v.g,sub=g.subject&&g.subject.name,fin=g.phase==="final";
+  const title={intro:sub+" is up!",fakes:"Write a fake secret about "+sub,guess:"Find the real secret, then match the authors",reveal:g.skipped?"Nobody wrote a fake, round skipped":"The reveal",final:"Final results"}[g.phase];
+  const top=el("div","","top"),l=el("div");
+  l.append(el("div",fin?"Party Thyme  |  Room "+code:"Round "+(g.ri+1)+" of "+g.total+"  |  Room "+code,"small"),el("h2",title));
+  top.append(l);if(g.deadline)top.append(timerEl());
+  const body=el("div","","body"),side=el("aside","","side"),stm=el("div","","stmts");
+  if(fin){
+    if(v.campaign){const left=el("div");left.append(podium(g.scores),board(g.scores));body.append(left,campaignPanel())}
+    else body.append(podium(g.scores),board(g.scores));
+  }
+  else if(g.phase==="intro"||g.phase==="fakes"){
+    body.className="body one";const h=el("div","","hero");
+    if(g.phase==="intro")h.append(el("div","Everyone else: get ready to write a fake secret about "+sub));
+    else h.append(el("div",g.done+" / "+g.need,"big"),el("div","fake secrets submitted"));
+    body.append(h);
+  }else{
+    if(g.phase==="reveal"){
+      g.st.forEach(x=>stm.append(stmt(x,true)));
+      if(g.d.length)side.append(el("div","Points this round","small"),board(g.d.map(x=>({name:x.name,score:"+"+x.d}))));
+      side.append(el("div","Scores","small"),board(g.scores),el("div","Next round starts automatically","small"));
+    }else{
+      g.st.forEach(x=>stm.append(stmt(x)));
+      side.append(el("div","Extra points for matching authors: +100 each (+200 for "+sub+"), plus a speed bonus","note"));
+      side.append(el("div","Locked in","small"),el("div",g.done+" / "+g.scores.length,"big"),el("div","Scores","small"),board(g.scores));
+    }
+    body.append(stm,side);
+  }
+  const bar=el("div","","ctlbar");
+  if(fin){if(!v.campaign)bar.append(btn("Play again","again"),btn("Back to lobby","lobby","alt"))}
+  else bar.append(btn("Skip","next","alt"),holdBtn("Hold to end game",()=>api.send({type:"end"})));
+  const bottom=el("div","","bottom");bottom.append(bar,mb);app.append(top,body,bottom);
+}
+function drag(chip,id){
+  chip.onpointerdown=e=>{
+    const x0=e.clientX,y0=e.clientY;let ghost=null,over=null;
+    chip.setPointerCapture(e.pointerId);
+    const hit=ev=>{const t=document.elementFromPoint(ev.clientX,ev.clientY-40);return t&&t.closest("[data-sid]")};
+    const done=()=>{chip.onpointermove=chip.onpointerup=chip.onpointercancel=null;if(ghost)ghost.remove();if(over)over.classList.remove("over")};
+    chip.onpointermove=ev=>{
+      if(!ghost&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){ghost=chip.cloneNode(true);ghost.style.cssText="position:fixed;pointer-events:none;opacity:.92;z-index:9;transform:scale(1.15)";document.body.append(ghost)}
+      if(ghost){
+        ghost.style.left=ev.clientX-40+"px";ghost.style.top=ev.clientY-60+"px";
+        const c=hit(ev);if(c!==over){if(over)over.classList.remove("over");over=c;if(c)c.classList.add("over")}
+      }
+    };
+    chip.onpointerup=ev=>{
+      const dragged=!!ghost,c=dragged&&hit(ev);done();
+      if(c)send({type:"match",sid:c.dataset.sid,who:id});else if(!dragged){sel=sel===id?null:id;draw()}
+    };
+    chip.onpointercancel=done;
+  };
+}
+function secretBox(){
+  mode="secret";ta.value=view.g.secret;ta.placeholder="Write a true secret about yourself...";
+  app.append(ta,el("div","Saved automatically. Only you can see this until your round.","small"));
+}
+
+GameUI["inconvenient-truths"]={
+  track:p=>({intro:"play",fakes:"play",guess:"play",reveal:"reveal",final:"final"}[p]||"lobby"),
+  stateKey:m=>m.g.phase+m.g.ri,
+  keepFocus:()=>document.activeElement===ta,
+  isReady:(v,p)=>v.g.ready&&v.g.ready.includes(p.id),
+  hostScreen,
+  player(me,key){
+    const g=view.g,subj=g.subject&&g.subject.id===view.you,sn=g.subject&&g.subject.name;
+    const myScore=(g.scores.find(p=>p.id===view.you)||{}).score||0;
+  if(g.deadline)app.append(timerEl());
+  ta.maxLength=view.settings.maxChars;
+  if(view.status==="lobby"){app.append(el("h2","Write your secret"));secretBox();return}
+  if(g.phase==="final"){
+    const rank=g.scores.findIndex(p=>p.id===view.you)+1;
+    app.append(el("h2",rank===1?"You won!":"You came #"+rank),el("p",myScore+" points"),podium(g.scores),board(g.scores));return;
+  }
+  if(g.phase==="intro"){
+    if(subj){app.append(el("h2","You're up!"),el("p","Check your secret. Everyone is about to write fakes about you."));secretBox()}
+    else app.append(el("h2",sn+" is up!"),el("p","Get ready to write a fake secret about them."));
+  }else if(g.phase==="fakes"){
+    if(subj){app.append(el("h2","Others are writing fakes"),el("p","You can still edit your secret."));secretBox()}
+    else if(g.mine)app.append(el("h2","Submitted!"),el("p",g.mine),el("p","Waiting for the others.","small"));
+    else{
+      mode="fake";ta.placeholder="A believable fake secret about "+sn;
+      if(ta.dataset.k!==key){ta.value="";ta.dataset.k=key}
+      const b=el("button","Submit");b.onclick=()=>send({type:"fake",text:ta.value});
+      app.append(el("h2","Write a fake secret about "+sn),el("p","Make it sound true. Others will vote on it.","small"),ta,b);
+    }
+  }else if(g.phase==="guess"){
+    if(g.locked){app.append(el("h2","Locked in"),el("p","Waiting for the others."));return}
+    app.append(el("h2",subj?"Who wrote each fake?":"Find the real secret, and match the authors"),
+      el("p",subj?"Drag a name onto a statement, or tap a name then a statement.":"Tap Real? on the secret you think is true. For the others, drag a name onto a statement, or tap a name then a statement.","small"),
+      el("div","Extra points: "+(subj?"+200":"+100")+" for each correct author, plus a speed bonus.","note"));
+    const used=new Set(Object.values(g.assign));
+    g.st.forEach(x=>{
+      const c=el("div","","card guess"),w=g.assign[x.id],real=g.vote===x.id;c.dataset.sid=x.id;
+      const row=el("div","","row");
+      row.append(el("div",real?"Your pick for the real secret":(w?"Written by "+nameOf(w)+" (tap to clear)":"Drop or tap a name here"),"small"));
+      if(!subj){const r=el("button",real?"\u2713 Real":"Real?",real?"mini":"alt mini");r.onclick=e=>{e.stopPropagation();send({type:"vote",sid:x.id})};row.append(r)}
+      c.append(el("div",x.text,"stmt"),row);
+      c.onclick=()=>{if(real)return;if(sel){send({type:"match",sid:x.id,who:sel});sel=null}else if(w)send({type:"match",sid:x.id,who:null})};
+      app.append(c);
+    });
+    const tray=el("div","","chips");
+    g.cands.filter(q=>!used.has(q.id)).forEach(q=>{const s=el("span",q.name);s.style.cssText="touch-action:none;cursor:grab"+(sel===q.id?";outline:3px solid var(--y)":"");drag(s,q.id);tray.append(s)});
+    const b=el("button","Lock in answers");b.onclick=()=>send({type:"lock"});
+    app.append(tray,b);
+  }else{
+    const real=g.st.find(x=>x.truth);
+    app.append(el("h2",g.skipped?"Round skipped":(g.mine?"+"+g.mine+" points":"No points this round")));
+    if(real)app.append(el("div","The real secret was","small"),el("p",real.text));
+    app.append(el("p","Your score: "+myScore),board(g.scores),el("div","Next round starts automatically.","small"));
+  }
+  }
+};
+})();
+</script>
