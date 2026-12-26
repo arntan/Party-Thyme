@@ -1,0 +1,75 @@
+<style>
+/* Alien Among Us only: deep-space indigo, lime green and orange. */
+html.game-alien-among-us{--bg:#0e1240;--ink:#f2f6ff;--y:#b6ff3b;--t:#b6ff3b;--p:#e65c00;--b:#23306b}
+.al-role{font-size:1.6em;font-weight:900;text-align:center}
+.al-role.alien{color:#ff8a3d}
+.al-role.crew{color:var(--y)}
+.al-loc{font-size:1.5em;font-weight:900;text-align:center}
+.al-clue b{color:var(--y)}
+.al-clue{font-weight:700}
+</style>
+<script>
+(function(){
+function clueList(g){
+  const row=el("div","","pk-row");
+  g.clues.forEach(c=>{const d=el("div","","pk-card al-clue");d.append(el("div",c.name,"small"),el("div",c.word,"ck-ans"));row.append(d)});
+  return row;
+}
+function roleCard(g){
+  const c=el("div","","pk-card");
+  if(g.role==="alien"){c.append(el("div","\u{1F47D} You are the ALIEN","al-role alien"),el("div","You don't know where you are. Listen to the others and blend in!","small"))}
+  else if(g.role==="crew"){c.append(el("div","You are CREW","al-role crew"),el("div","Location: "+g.loc,"al-loc"),el("div","Give a clue that proves you know it, but don't make it too easy for the alien.","small"))}
+  return c;
+}
+function revealView(L){
+  const w=el("div","","pk-col");
+  w.append(el("div","\u{1F47D} The alien was "+L.alien,"pk-big"),el("div","The place was: "+L.loc,"al-loc"),PK.note(L.outcome));
+  if(L.caught&&L.guess)w.append(el("div","The alien guessed: "+L.guess,"small"));
+  const v=L.votes.filter(x=>x.votes>0).map(x=>x.name+" ("+x.votes+")").join(", ");
+  w.append(el("div","Votes: "+(v||"none"),"small"));
+  const p=L.points.map(x=>x.name+" +"+x.pts).join("  |  ");
+  if(p)w.append(el("div",p,"small pk-pts"));
+  return w;
+}
+const cfg={
+  id:"alien-among-us",name:"Alien Among Us",
+  rules:["Everyone gets a secret space location, except one player: the alien.","Give a one-word clue about the place. Then talk it out and vote for who you think the alien is.","If the alien is caught, they get one guess at the location. Aliens that escape earn big points."],
+  title:g=>({clue:"One-word clues",discuss:"Who is the alien?",vote:"Vote for the alien",guess:"The alien is guessing...",reveal:"The truth"}[g.phase]||""),
+  sub:g=>"Round "+g.round+" of "+g.rounds,
+  hostBody(g){
+    const w=el("div","","pk-col");
+    if(g.phase==="clue")w.append(PK.big("Everyone is thinking of a clue..."),PK.progress(g));
+    else if(g.phase==="discuss"){w.append(clueList(g),PK.big("Talk it out! Who sounds suspicious?"))}
+    else if(g.phase==="vote"){w.append(clueList(g),PK.progress(g))}
+    else if(g.phase==="guess"){w.append(PK.big(g.alienName+" was caught! One guess to steal the win..."))}
+    else return revealView(g.last);
+    return w;
+  },
+  playerBody(g,me){
+    const w=el("div","","pk-col");
+    if(g.phase==="reveal"){w.append(revealView(g.last));return w}
+    if(!g.isPlayer){w.append(PK.note("You are watching this round."));return w}
+    w.append(roleCard(g));
+    if(g.phase==="clue"){
+      if(g.mine){w.append(PK.note("Your clue: "+g.mine),PK.progress(g));return w}
+      const box=PK.box("clue:"+g.ri,"w",{lines:1,max:16,placeholder:"One word"});
+      const msg=PK.msgLine(),b=el("button","Send clue");
+      b.onclick=()=>{const t=box.value.trim();if(!t||/\s/.test(t)){msg.flash("Use just one word");return}b.disabled=true;PK.send({type:"clue",word:t})};
+      w.append(box,msg,b);
+    }else if(g.phase==="discuss"){w.append(clueList(g),PK.note("Talk it out. Who sounds like they don't know the place?"))}
+    else if(g.phase==="vote"){
+      w.append(clueList(g));
+      w.append(PK.opts(g.options.map(o=>({id:o.id,label:o.name})),{picked:g.mine,onPick:id=>PK.send({type:"vote",id})}));
+      w.append(g.mine?PK.note("Vote locked in."):el("div","Tap who you think the alien is","small"),PK.progress(g));
+    }else if(g.phase==="guess"){
+      if(g.choices){
+        w.append(el("div","Where is the crew? Pick one.","pk-big"));
+        w.append(PK.opts(g.choices.map(c=>({id:c,label:c})),{picked:null,onPick:c=>PK.send({type:"guess",loc:c})}));
+      }else w.append(PK.note(g.alienName+" is guessing the location..."));
+    }
+    return w;
+  },
+};
+GameUI["alien-among-us"]=PK.ui(cfg);
+})();
+</script>

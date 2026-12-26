@@ -13,6 +13,13 @@ const WANT_BG = { "most-likely-to": "rgb(38, 38, 43)", "comeback-kings": "rgb(61
 // How a phone plays one step of each game through the real buttons and boxes. Returns true when it did something.
 const AUTO = {
   "most-likely-to": async (p) => { const b = p.locator(".pk-opts button:not([disabled])"); if (await b.count() && !(await p.locator(".pk-opts button.sel").count())) { await b.first().click(); return true; } return false; },
+  "alien-among-us": async (p) => {
+    const inp = p.locator(".pk input[type=text], .pk input:not([type])");
+    if (await inp.count()) { await inp.first().fill("shiny"); await p.locator("button:has-text('Send clue')").first().click(); return true; }
+    const b = p.locator(".pk-opts button:not([disabled])");
+    if (await b.count() && !(await p.locator(".pk-opts button.sel").count())) { await b.first().click(); return true; }
+    return false;
+  },
   "comeback-kings": async (p) => {
     const ta = p.locator(".pk textarea");
     if (await ta.count()) { const t = ta.first(); if (!(await t.inputValue())) await t.fill("A very confused llama"); await p.locator("button:has-text('Submit answer')").first().click(); return true; }
